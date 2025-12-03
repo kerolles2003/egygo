@@ -1,0 +1,231 @@
+[
+  {
+    "name": "Karnak Temple Complex",
+    "slug": "karnak-temple",
+    "type": "archaeological",
+    "description": "The largest religious building ever constructed, comprising a vast mix of decayed temples, chapels, pylons, and other buildings. Built over 2,000 years, it was the main place of worship for the god Amun-Ra. The Hypostyle Hall with its 134 massive columns is one of the most impressive ancient structures in the world.",
+    "shortDescription": "World's largest ancient religious site with the iconic Great Hypostyle Hall.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Karnak_temple_01.jpg/1280px-Karnak_temple_01.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Karnak_Tempel_Gro%C3%9Fe_S%C3%A4ulenhalle_01.jpg/1280px-Karnak_Tempel_Gro%C3%9Fe_S%C3%A4ulenhalle_01.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6573, 25.7188]
+    },
+    "address": "Al Karnak, Luxor",
+    "ticketPrice": 200,
+    "openingHours": "6:00 AM - 5:30 PM daily",
+    "rating": 4.9,
+    "tags": ["temple", "ancient-egypt", "unesco", "amun-ra", "pharaonic"],
+    "phone": "+20 95 237 1249",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Karnak"
+    ]
+  },
+  {
+    "name": "Luxor Temple",
+    "slug": "luxor-temple",
+    "type": "archaeological",
+    "description": "Large Ancient Egyptian temple complex located on the east bank of the Nile River. Built around 1400 BCE, it was dedicated to the rejuvenation of kingship. The temple is beautifully illuminated at night and features the famous Avenue of Sphinxes.",
+    "shortDescription": "Stunning temple from 1400 BCE with the Avenue of Sphinxes, beautifully lit at night.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Luxor_Temple.jpg/1280px-Luxor_Temple.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6397, 25.6995]
+    },
+    "address": "Luxor City, Luxor",
+    "ticketPrice": 160,
+    "openingHours": "6:00 AM - 9:00 PM daily",
+    "rating": 4.8,
+    "tags": ["temple", "ancient-egypt", "sphinxes", "night-view", "pharaonic"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Luxor_Temple"
+    ]
+  },
+  {
+    "name": "Valley of the Kings",
+    "slug": "valley-of-kings",
+    "type": "archaeological",
+    "description": "A valley where, for a period of nearly 500 years from the 16th to 11th century BCE, rock-cut tombs were excavated for the pharaohs and powerful nobles. The valley contains 63 tombs, including that of Tutankhamun (KV62), making it one of the world's most famous archaeological sites.",
+    "shortDescription": "Royal burial ground with 63 tombs including Tutankhamun's, dating from 16th-11th century BCE.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Valley_of_the_Kings_March_2005.jpg/1280px-Valley_of_the_Kings_March_2005.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6014, 25.7402]
+    },
+    "address": "West Bank, Luxor",
+    "ticketPrice": 240,
+    "openingHours": "6:00 AM - 5:00 PM daily",
+    "rating": 4.9,
+    "tags": ["tombs", "pharaohs", "tutankhamun", "unesco", "ancient-egypt"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Valley_of_the_Kings"
+    ]
+  },
+  {
+    "name": "Temple of Hatshepsut",
+    "slug": "temple-hatshepsut",
+    "type": "archaeological",
+    "description": "Mortuary temple of Queen Hatshepsut, one of ancient Egypt's most successful female pharaohs. The temple is carved into the cliff face and rises in three massive terraces. Its unique architecture and stunning setting make it one of ancient Egypt's most beautiful monuments.",
+    "shortDescription": "Stunning three-tiered mortuary temple of female pharaoh Hatshepsut, carved into cliffs.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Mortuary_Temple_of_Hatshepsut_2.jpg/1280px-Mortuary_Temple_of_Hatshepsut_2.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6065, 25.7379]
+    },
+    "address": "Deir el-Bahari, West Bank, Luxor",
+    "ticketPrice": 140,
+    "openingHours": "6:00 AM - 5:00 PM daily",
+    "rating": 4.8,
+    "tags": ["temple", "hatshepsut", "pharaoh", "ancient-egypt", "cliff"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Mortuary_Temple_of_Hatshepsut"
+    ]
+  },
+  {
+    "name": "Hot Air Balloon Rides Luxor",
+    "slug": "hot-air-balloon-luxor",
+    "type": "entertainment",
+    "description": "Spectacular sunrise hot air balloon flights over the West Bank of Luxor, offering breathtaking aerial views of the Valley of the Kings, temples, and the Nile River. One of the most popular tourist activities in Luxor.",
+    "shortDescription": "Sunrise balloon flights over temples, tombs, and the Nile with spectacular views.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Hot_air_balloon_Luxor_Egypt.jpg/1280px-Hot_air_balloon_Luxor_Egypt.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6100, 25.7300]
+    },
+    "address": "West Bank Launch Sites, Luxor",
+    "ticketPrice": 1200,
+    "openingHours": "Sunrise flights daily (weather permitting)",
+    "rating": 4.9,
+    "tags": ["balloon", "adventure", "sunrise", "aerial-view", "experience"],
+    "sources": [
+      "https://www.egypt.travel/en/things-to-do/luxor-hot-air-balloon"
+    ]
+  },
+  {
+    "name": "Luxor Museum",
+    "slug": "luxor-museum",
+    "type": "entertainment",
+    "description": "Small but exceptional museum housing a well-chosen collection of antiquities from the Theban region. Features beautifully displayed artifacts including royal mummies, statues, and treasures from Tutankhamun's tomb.",
+    "shortDescription": "Excellent museum with carefully curated Theban artifacts and royal mummies.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Luxor_Museum.jpg/1280px-Luxor_Museum.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6392, 25.6973]
+    },
+    "address": "Corniche El Nile, Luxor",
+    "ticketPrice": 140,
+    "openingHours": "9:00 AM - 4:00 PM (winter), 9:00 AM - 9:00 PM (summer)",
+    "rating": 4.7,
+    "tags": ["museum", "artifacts", "ancient-egypt", "mummies"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Luxor_Museum"
+    ]
+  },
+  {
+    "name": "Sofitel Winter Palace Luxor",
+    "slug": "winter-palace-luxor",
+    "type": "hotels",
+    "description": "Historic 5-star palace hotel on the Nile, built in 1886. This legendary hotel has hosted royalty, dignitaries, and celebrities. Features Victorian architecture, lush gardens, pool, and stunning Nile views.",
+    "shortDescription": "Legendary 1886 palace hotel with Victorian charm and Nile gardens.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Winter_Palace_Luxor.jpg/1280px-Winter_Palace_Luxor.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6394, 25.6984]
+    },
+    "address": "Corniche El Nile, Luxor",
+    "ticketPrice": 0,
+    "openingHours": "24 hours",
+    "rating": 4.7,
+    "stars": 5,
+    "tags": ["luxury", "historic", "palace", "5-star", "nile-view"],
+    "phone": "+20 95 238 0422",
+    "website": "https://www.sofitel-winter-palace.com/",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Winter_Palace_Hotel,_Luxor"
+    ]
+  },
+  {
+    "name": "Hilton Luxor Resort & Spa",
+    "slug": "hilton-luxor",
+    "type": "hotels",
+    "description": "Modern 5-star resort on the Nile with views of Karnak Temple. Features spacious rooms, multiple pools, spa, and restaurants. Perfect location for exploring Luxor's ancient sites.",
+    "shortDescription": "5-star Nile resort with Karnak views, pools, and spa facilities.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Hilton_Luxor.jpg/1280px-Hilton_Luxor.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6522, 25.7067]
+    },
+    "address": "New Karnak, Luxor",
+    "ticketPrice": 0,
+    "openingHours": "24 hours",
+    "rating": 4.5,
+    "stars": 5,
+    "tags": ["resort", "5-star", "nile-view", "spa", "pool"],
+    "phone": "+20 95 237 4933",
+    "sources": [
+      "https://www.hilton.com/en/hotels/luxhitw-hilton-luxor-resort-and-spa/"
+    ]
+  },
+  {
+    "name": "Luxor Sound and Light Show",
+    "slug": "sound-light-karnak",
+    "type": "events",
+    "description": "Nightly sound and light show at Karnak Temple, bringing 4,000 years of history to life through dramatic narration, music, and illumination of the massive temple complex.",
+    "shortDescription": "Nightly multimedia show at Karnak Temple with narration and dramatic lighting.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Karnak_Sound_Light.jpg/1280px-Karnak_Sound_Light.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6573, 25.7188]
+    },
+    "address": "Karnak Temple, Luxor",
+    "ticketPrice": 250,
+    "openingHours": "Shows at 6:30 PM, 7:30 PM, 8:30 PM (varies by season)",
+    "rating": 4.5,
+    "tags": ["show", "night", "karnak", "cultural", "entertainment"],
+    "eventDate": null,
+    "sources": [
+      "https://www.soundandlight.show/karnak/"
+    ]
+  },
+  {
+    "name": "Luxor African Film Festival",
+    "slug": "luxor-african-film-festival",
+    "type": "events",
+    "description": "Annual international film festival celebrating African and Arab cinema. Held in historic Luxor, the festival showcases films, hosts workshops, and brings together filmmakers from across Africa.",
+    "shortDescription": "Annual festival celebrating African and Arab cinema in historic Luxor.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Luxor_Film_Festival.jpg/1280px-Luxor_Film_Festival.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [32.6396, 25.6872]
+    },
+    "address": "Luxor Cultural Center, Luxor",
+    "ticketPrice": 100,
+    "openingHours": "Varies, typically March annually",
+    "rating": 4.3,
+    "tags": ["film", "festival", "african", "cultural", "annual"],
+    "eventDate": null,
+    "sources": [
+      "https://www.luxorfilmfestival.com/"
+    ]
+  }
+]

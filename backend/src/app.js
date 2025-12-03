@@ -1,0 +1,118 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
+import swaggerSpec from './config/swagger.js';
+import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
+import { generalLimiter } from './middlewares/rateLimiterMiddleware.js';
+
+// Import routes
+import authRoutes from './routes/authRoutes.js';
+import touristRoutes from './routes/touristRoutes.js';
+import guideRoutes from './routes/guideRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import tripRoutes from './routes/tripRoutes.js';
+import attractionRoutes from './routes/attractionRoutes.js';
+import callRoutes from './routes/callRoutes.js';
+import placeRoutes from './routes/placeRoutes.js';
+import newTripFlowRoutes from './routes/newTripFlowRoutes.js';
+
+const app = express();
+
+/**
+ * Security Middlewares
+ */
+app.use(helmet());
+
+/**
+ * CORS Configuration
+ */
+const corsOptions = {
+  origin: [process.env.FRONTEND_URL, 'http://localhost:3000', 'http://localhost:5173'].filter(Boolean),
+  credentials: true,
+  optionsSuccessStatus: 200,
+};
+app.use(cors(corsOptions));
+
+/**
+ * Body Parsers
+ */
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+/**
+ * Rate Limiting
+ */
+app.use(generalLimiter);
+
+/**
+ * Swagger API Documentation
+ */
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  customCss: '.swagger-ui .topbar { display: none }',
+  customSiteTitle: 'LocalGuide API Documentation',
+}));
+
+// Swagger JSON
+app.get('/api-docs.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.send(swaggerSpec);
+});
+
+/**
+ * Health Check
+ */
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Server is running',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+/**
+ * API Routes
+ */
+app.use('/api/auth', authRoutes);
+app.use('/api', newTripFlowRoutes); // NEW: Redesigned trip flow (mount FIRST to override old routes)
+app.use('/api/tourist', touristRoutes);
+app.use('/api/guide', guideRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/trips', tripRoutes);
+app.use('/api/attractions', attractionRoutes);
+app.use('/api/calls', callRoutes);
+app.use('/api', placeRoutes); // Task 1: Provinces and Places
+
+/**
+ * Root Route
+ */
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'LocalGuide API',
+    version: '1.0.0',
+    documentation: '/api-docs',
+    endpoints: {
+      auth: '/api/auth',
+      tourist: '/api/tourist',
+      guide: '/api/guide',
+      admin: '/api/admin',
+      trips: '/api/trips',
+      attractions: '/api/attractions',
+      provinces: '/api/provinces',
+      places: '/api/places',
+    },
+  });
+});
+
+/**
+ * 404 Handler
+ */
+app.use(notFoundHandler);
+
+/**
+ * Error Handler (must be last)
+ */
+app.use(errorHandler);
+
+export default app;

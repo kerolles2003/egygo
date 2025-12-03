@@ -1,0 +1,162 @@
+[
+  {
+    "name": "Tuna El-Gebel Necropolis",
+    "slug": "tuna-el-gebel-necropolis",
+    "type": "archaeological",
+    "description": "Tuna El-Gebel is an extensive necropolis that served as the burial ground for the ancient city of Hermopolis. The site features remarkable Greco-Roman tombs, catacombs containing thousands of mummified ibis and baboon sacred animals dedicated to the god Thoth, and well-preserved family tombs with beautiful wall paintings. The tomb of Petosiris, high priest of Thoth, is particularly notable for its unique blend of Egyptian and Greek artistic styles. Underground galleries extend for kilometers, creating an atmospheric underground city of the dead that provides invaluable insights into Greco-Roman religious practices in Egypt.",
+    "shortDescription": "Vast Greco-Roman necropolis with decorated tombs, animal mummy catacombs, and unique Egyptian-Greek art fusion.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Tuna_el-Gebel.jpg/1280px-Tuna_el-Gebel.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7167, 27.9833]
+    },
+    "address": "Tuna El-Gebel, Minya Governorate",
+    "ticketPrice": 60,
+    "openingHours": "8:00 AM - 4:00 PM",
+    "rating": 4.7,
+    "tags": ["necropolis", "Greco-Roman", "tombs", "catacombs", "archaeology", "ancient Egypt"],
+    "sources": ["https://en.wikipedia.org/wiki/Tuna_el-Gebel"]
+  },
+  {
+    "name": "Beni Hassan Tombs",
+    "slug": "beni-hassan-tombs",
+    "type": "archaeological",
+    "description": "The Beni Hassan rock-cut tombs, carved into limestone cliffs overlooking the Nile, contain some of ancient Egypt's finest Middle Kingdom artwork. These tombs of provincial governors feature remarkably preserved wall paintings depicting daily life, military scenes, wrestling matches, hunting expeditions, and agricultural activities. The detailed scenes provide extraordinary documentation of Middle Kingdom society, clothing, sports, and warfare. The climb up to the tombs offers stunning Nile valley views, and the vivid colors of 4,000-year-old paintings remain astonishingly fresh, making Beni Hassan an essential site for understanding Egyptian provincial life.",
+    "shortDescription": "Middle Kingdom rock tombs with exceptional wall paintings showing daily life, sports, and military scenes.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Beni_Hassan_tomb.jpg/1280px-Beni_Hassan_tomb.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.8667, 27.9333]
+    },
+    "address": "Beni Hassan, Minya Governorate",
+    "ticketPrice": 50,
+    "openingHours": "8:00 AM - 5:00 PM",
+    "rating": 4.6,
+    "tags": ["rock tombs", "Middle Kingdom", "wall paintings", "archaeology", "Nile valley"],
+    "sources": ["https://en.wikipedia.org/wiki/Beni_Hasan"]
+  },
+  {
+    "name": "Minya Corniche and Nile Park",
+    "slug": "minya-corniche-nile-park",
+    "type": "entertainment",
+    "description": "Minya's beautifully developed Nile corniche provides a scenic riverside promenade perfect for walking, cycling, and enjoying river views. The landscaped park features gardens, playgrounds, sports facilities, and sitting areas under shade trees. Small cafes and kiosks serve refreshments and snacks. Traditional felucca boats offer relaxing river cruises at sunset, providing unique perspectives of the city and surrounding countryside. Evening hours bring families and couples enjoying the cool river breeze, creating a vibrant social atmosphere. The corniche represents Minya's successful urban development and appreciation for its Nile heritage.",
+    "shortDescription": "Scenic Nile riverside promenade with gardens, playgrounds, cafes, and felucca rides offering river views.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Nile_corniche_park.jpg/1280px-Nile_corniche_park.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7403, 28.1086]
+    },
+    "address": "Corniche El Nile, Minya, Minya Governorate",
+    "ticketPrice": 0,
+    "openingHours": "Open 24 hours",
+    "rating": 4.3,
+    "tags": ["corniche", "Nile", "park", "recreation", "felucca", "waterfront"],
+    "sources": ["https://en.wikipedia.org/wiki/Minya,_Egypt"]
+  },
+  {
+    "name": "Minya Mall and Entertainment Center",
+    "slug": "minya-mall",
+    "type": "entertainment",
+    "description": "Minya Mall is a modern shopping and entertainment complex serving Upper Egypt with contemporary retail experiences. The mall houses Egyptian and international brands, a cinema showing current releases, and an extensive food court offering diverse cuisines. Family entertainment includes a children's play zone, gaming arcade, and regular events. The air-conditioned comfort provides welcome relief from Minya's hot climate. The mall has become a social hub where residents gather for shopping, dining, and entertainment, particularly during summer months and holidays when it hosts special performances and promotional events.",
+    "shortDescription": "Modern shopping mall with retail stores, cinema, food court, gaming zones, and family entertainment.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Regional_shopping_mall.jpg/1280px-Regional_shopping_mall.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7456, 28.1123]
+    },
+    "address": "Ring Road, Minya, Minya Governorate",
+    "ticketPrice": 0,
+    "openingHours": "10:00 AM - 12:00 AM",
+    "rating": 4.1,
+    "tags": ["mall", "shopping", "cinema", "entertainment", "food court", "family"],
+    "sources": ["https://en.wikipedia.org/wiki/Minya,_Egypt"]
+  },
+  {
+    "name": "Aton Hotel Minya",
+    "slug": "aton-hotel-minya",
+    "type": "hotels",
+    "description": "Aton Hotel is a comfortable three-star property on the Nile corniche, offering pleasant accommodations with river views. The hotel features clean, well-appointed rooms with balconies, a restaurant serving Egyptian and international dishes, a rooftop terrace overlooking the Nile, and friendly service. Its riverside location provides easy access to the corniche for walks and felucca rides. The hotel caters to both tourists exploring Minya's archaeological sites and business travelers. The combination of reasonable rates, Nile views, and convenient location makes it a popular choice for visitors to Middle Egypt.",
+    "shortDescription": "Three-star Nile-side hotel with river-view rooms, rooftop terrace, and convenient corniche location.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Nile_riverside_hotel.jpg/1280px-Nile_riverside_hotel.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7389, 28.1067]
+    },
+    "address": "Corniche El Nile, Minya, Minya Governorate",
+    "ticketPrice": 450,
+    "openingHours": "24/7 Check-in",
+    "rating": 3.9,
+    "tags": ["hotel", "three-star", "Nile view", "corniche", "archaeological tours"],
+    "sources": ["https://en.wikipedia.org/wiki/Minya,_Egypt"]
+  },
+  {
+    "name": "Nefertiti Hotel Minya",
+    "slug": "nefertiti-hotel-minya",
+    "type": "hotels",
+    "description": "Nefertiti Hotel is a budget-friendly two-star establishment offering basic but clean accommodations for travelers exploring Minya's archaeological treasures. The hotel provides simple rooms with essential amenities, air conditioning, and private bathrooms. A small restaurant serves Egyptian breakfast and simple meals. While basic, the hotel's central location, helpful staff who can arrange tours to Beni Hassan and Tuna El-Gebel, and very affordable rates make it suitable for budget-conscious archaeological enthusiasts and backpackers. The friendly atmosphere compensates for limited amenities.",
+    "shortDescription": "Budget hotel with basic clean rooms, helpful staff arranging archaeological tours, and very affordable rates.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Budget_tourist_hotel.jpg/1280px-Budget_tourist_hotel.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7423, 28.1095]
+    },
+    "address": "Port Said Street, Minya, Minya Governorate",
+    "ticketPrice": 250,
+    "openingHours": "24/7 Check-in",
+    "rating": 3.3,
+    "tags": ["hotel", "budget", "backpacker", "archaeological tours", "affordable"],
+    "sources": ["https://en.wikipedia.org/wiki/Minya,_Egypt"]
+  },
+  {
+    "name": "Minya Cultural Festival",
+    "slug": "minya-cultural-festival",
+    "type": "events",
+    "description": "The annual Minya Cultural Festival celebrates the governorate's rich archaeological heritage and contemporary cultural life. The week-long event features lectures by Egyptologists about local sites, exhibitions of artifacts from Minya's museums, traditional music and dance performances, and craft demonstrations. Local artists display paintings and sculptures inspired by ancient Egyptian themes. The festival includes guided tours to Beni Hassan and Tuna El-Gebel, theatrical performances based on historical events, and poetry readings. It attracts scholars, tourists, and residents interested in Minya's unique position bridging ancient and modern Egyptian culture.",
+    "shortDescription": "Annual week-long festival with archaeology lectures, artifact exhibitions, performances, and site tours.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Cultural_heritage_event.jpg/1280px-Cultural_heritage_event.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7434, 28.1108]
+    },
+    "address": "Minya Cultural Palace, Minya Governorate",
+    "ticketPrice": 30,
+    "openingHours": "February annually, 4:00 PM - 10:00 PM",
+    "rating": 4.4,
+    "tags": ["festival", "culture", "archaeology", "heritage", "arts", "annual"],
+    "sources": ["https://en.wikipedia.org/wiki/Minya_Governorate"]
+  },
+  {
+    "name": "Minya Agricultural Exhibition",
+    "slug": "minya-agricultural-exhibition",
+    "type": "events",
+    "description": "Minya's annual Agricultural Exhibition showcases the governorate's importance as a major farming region producing grains, cotton, vegetables, and fruits. The multi-day event features displays of agricultural products, modern farming equipment, irrigation technologies, and sustainable agriculture practices. Farmers' cooperatives compete in crop quality contests, while agricultural companies demonstrate new seeds, fertilizers, and pest control methods. Educational workshops cover topics like organic farming, water conservation, and crop diversification. A marketplace allows visitors to purchase fresh produce directly from farmers. The exhibition supports agricultural development and recognizes farmers' contributions to Egypt's food security.",
+    "shortDescription": "Annual agricultural fair with crop displays, modern equipment, sustainability workshops, and farmer marketplace.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Agricultural_products_exhibition.jpg/1280px-Agricultural_products_exhibition.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [30.7467, 28.1145]
+    },
+    "address": "Minya Exhibition Grounds, Minya Governorate",
+    "ticketPrice": 15,
+    "openingHours": "October annually, 9:00 AM - 6:00 PM",
+    "rating": 4.0,
+    "tags": ["exhibition", "agriculture", "farming", "marketplace", "sustainability", "annual"],
+    "sources": ["https://en.wikipedia.org/wiki/Minya_Governorate"]
+  }
+]

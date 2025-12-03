@@ -1,0 +1,276 @@
+{
+    "auth": [
+        {
+            "method": "POST",
+            "path": "/auth/register",
+            "description": "Register a new user"
+        },
+        {
+            "method": "POST",
+            "path": "/auth/verify-otp",
+            "description": "Verify email with OTP"
+        },
+        {
+            "method": "POST",
+            "path": "/auth/resend-otp",
+            "description": "Resend OTP"
+        },
+        {
+            "method": "POST",
+            "path": "/auth/login",
+            "description": "Login user"
+        },
+        {
+            "method": "POST",
+            "path": "/auth/refresh",
+            "description": "Refresh access token"
+        },
+        {
+            "method": "POST",
+            "path": "/auth/logout",
+            "description": "Logout user"
+        },
+        {
+            "method": "GET",
+            "path": "/auth/me",
+            "description": "Get current user profile"
+        },
+        {
+            "method": "PUT",
+            "path": "/auth/change-password",
+            "description": "Change password"
+        }
+    ],
+    "tourist": [
+        {
+            "method": "GET",
+            "path": "/tourist/profile",
+            "description": "Get tourist profile"
+        },
+        {
+            "method": "PUT",
+            "path": "/tourist/profile",
+            "description": "Update tourist profile"
+        },
+        {
+            "method": "GET",
+            "path": "/tourist/attractions",
+            "description": "Browse attractions"
+        },
+        {
+            "method": "GET",
+            "path": "/tourist/attractions/:id",
+            "description": "Get attraction details"
+        },
+        {
+            "method": "GET",
+            "path": "/tourist/guides",
+            "description": "Browse guides"
+        },
+        {
+            "method": "GET",
+            "path": "/tourist/guides/:id",
+            "description": "Get guide details"
+        },
+        {
+            "method": "POST",
+            "path": "/tourist/trips",
+            "description": "Create a trip request"
+        },
+        {
+            "method": "GET",
+            "path": "/tourist/trips",
+            "description": "Get tourist's trips"
+        },
+        {
+            "method": "GET",
+            "path": "/tourist/trips/:id",
+            "description": "Get trip details"
+        },
+        {
+            "method": "PUT",
+            "path": "/tourist/trips/:id/cancel",
+            "description": "Cancel a trip"
+        },
+        {
+            "method": "PUT",
+            "path": "/tourist/trips/:id/accept-proposal",
+            "description": "Accept trip proposal"
+        },
+        {
+            "method": "PUT",
+            "path": "/tourist/trips/:id/reject-proposal",
+            "description": "Reject trip proposal"
+        },
+        {
+            "method": "POST",
+            "path": "/tourist/trips/:id/review",
+            "description": "Review a trip"
+        }
+    ],
+    "guide": [
+        {
+            "method": "POST",
+            "path": "/guide/apply",
+            "description": "Apply as a guide"
+        },
+        {
+            "method": "GET",
+            "path": "/guide/profile",
+            "description": "Get guide profile"
+        },
+        {
+            "method": "PUT",
+            "path": "/guide/profile",
+            "description": "Update guide profile"
+        },
+        {
+            "method": "GET",
+            "path": "/guide/documents",
+            "description": "Get uploaded documents"
+        },
+        {
+            "method": "POST",
+            "path": "/guide/documents",
+            "description": "Upload document"
+        },
+        {
+            "method": "DELETE",
+            "path": "/guide/documents/:documentId",
+            "description": "Delete document"
+        },
+        {
+            "method": "GET",
+            "path": "/guide/trips",
+            "description": "Get guide's trips"
+        },
+        {
+            "method": "GET",
+            "path": "/guide/trips/:id",
+            "description": "Get trip details"
+        },
+        {
+            "method": "PUT",
+            "path": "/guide/trips/:id/accept",
+            "description": "Accept trip request"
+        },
+        {
+            "method": "PUT",
+            "path": "/guide/trips/:id/reject",
+            "description": "Reject trip request"
+        },
+        {
+            "method": "PUT",
+            "path": "/guide/trips/:id/complete",
+            "description": "Complete trip"
+        },
+        {
+            "method": "PUT",
+            "path": "/guide/trips/:id/cancel",
+            "description": "Cancel trip"
+        },
+        {
+            "method": "PUT",
+            "path": "/guide/trips/:id/propose-change",
+            "description": "Propose change to trip"
+        }
+    ],
+    "admin": [
+        {
+            "method": "GET",
+            "path": "/admin/guides/pending",
+            "description": "Get pending guide applications"
+        },
+        {
+            "method": "GET",
+            "path": "/admin/guides/:guideId",
+            "description": "Get guide details"
+        },
+        {
+            "method": "GET",
+            "path": "/admin/guides/:guideId/documents",
+            "description": "Get guide documents"
+        },
+        {
+            "method": "PUT",
+            "path": "/admin/guides/:guideId/verify",
+            "description": "Verify guide document"
+        },
+        {
+            "method": "POST",
+            "path": "/admin/attractions",
+            "description": "Create attraction"
+        },
+        {
+            "method": "PUT",
+            "path": "/admin/attractions/:id",
+            "description": "Update attraction"
+        },
+        {
+            "method": "DELETE",
+            "path": "/admin/attractions/:id",
+            "description": "Delete attraction"
+        }
+    ],
+    "trips": [
+        {
+            "method": "POST",
+            "path": "/trips/estimate",
+            "description": "Estimate trip cost/duration"
+        },
+        {
+            "method": "GET",
+            "path": "/trips",
+            "description": "Get all trips"
+        },
+        {
+            "method": "GET",
+            "path": "/trips/:id",
+            "description": "Get trip details"
+        }
+    ],
+    "attractions": [
+        {
+            "method": "GET",
+            "path": "/attractions",
+            "description": "Get all attractions"
+        },
+        {
+            "method": "GET",
+            "path": "/attractions/:id",
+            "description": "Get attraction details"
+        },
+        {
+            "method": "POST",
+            "path": "/attractions/:id/book-from-planner",
+            "description": "Book from planner"
+        }
+    ],
+    "calls": [
+        {
+            "method": "POST",
+            "path": "/calls/initiate",
+            "description": "Initiate call"
+        },
+        {
+            "method": "GET",
+            "path": "/calls/:callId/token",
+            "description": "Get call token"
+        },
+        {
+            "method": "POST",
+            "path": "/calls/:callId/end",
+            "description": "End call"
+        },
+        {
+            "method": "GET",
+            "path": "/calls/active",
+            "description": "Get active calls"
+        },
+        {
+            "method": "GET",
+            "path": "/calls/:callId",
+            "description": "Get call session details"
+        }
+    ]
+}

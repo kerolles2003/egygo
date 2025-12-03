@@ -1,0 +1,156 @@
+# === Dependencies ===
+node_modules/
+bower_components/
+vendor/
+
+# === Build outputs ===
+dist/
+dist-ssr/
+build/
+out/
+.next/
+.nuxt/
+.angular/
+.cache/
+.parcel-cache/
+.vite/
+public/
+storybook-static/
+
+# === Environment files ===
+.env
+.env.*
+!.env.example
+!.env.sample
+*.local
+config.json
+secrets.json
+credentials.json
+
+# === Logs ===
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+report.*.json
+
+# === Test outputs ===
+coverage/
+.nyc_output/
+*.lcov
+junit.xml
+test-results/
+
+# === Temporary files ===
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# === IDE / Editor ===
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# === Runtime data ===
+pids/
+*.pid
+*.seed
+.node_repl_history
+
+# === Package manager ===
+.yarn/
+.pnp.*
+.npm/
+.eslintcache
+
+# === TypeScript ===
+*.tsbuildinfo
+
+# === Build tools caches ===
+.rpt2_cache/
+.rts2_cache_*/
+
+# === Database ===
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# === Markdown files (you don't want to upload them) ===
+*.md
+
+# === Backend extras ===
+backend/e2e-results/
+backend/scripts/
+backend/tests/
+backend/createAdmin.js
+backend/makeAdmin.js
+
+# === OS files ===
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Trashes
+$RECYCLE.BIN/
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# === Backup files ===
+*.bak
+*.backup
+*.old
+*.orig
+
+# === Archives ===
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# === Docker ===
+.dockerignore
+
+# === CI/CD ===
+.github/workflows/*.local.yml
+.gitlab-ci.local.yml
+
+# === FRONTEND Rules (scoped) ===
+
+# Logs
+frontend/logs/
+frontend/*.log
+
+# Node modules
+frontend/node_modules/
+
+# Build
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
+
+# Editors
+frontend/.vscode/
+!frontend/.vscode/extensions.json
+frontend/.idea/
+frontend/*.suo
+frontend/*.ntvs*
+frontend/*.njsproj
+frontend/*.sln
+frontend/*.sw?

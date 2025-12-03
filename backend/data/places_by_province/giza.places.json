@@ -1,0 +1,237 @@
+[
+  {
+    "name": "Great Pyramid of Giza (Khufu)",
+    "slug": "great-pyramid-giza",
+    "type": "archaeological",
+    "description": "The oldest and largest of the three pyramids in the Giza pyramid complex. Built as a tomb for the Fourth Dynasty Egyptian Pharaoh Khufu over a 20-year period around 2560 BCE. It is the oldest of the Seven Wonders of the Ancient World and the only one largely intact.",
+    "shortDescription": "The last surviving wonder of the ancient world, built around 2560 BCE for Pharaoh Khufu.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/All_Gizah_Pyramids.jpg/1280px-All_Gizah_Pyramids.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Kheops-Pyramid.jpg/1280px-Kheops-Pyramid.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1342, 29.9792]
+    },
+    "address": "Al Haram, Giza Governorate",
+    "ticketPrice": 240,
+    "openingHours": "8:00 AM - 5:00 PM daily",
+    "rating": 4.8,
+    "tags": ["pyramids", "ancient-egypt", "unesco", "seven-wonders", "pharaoh"],
+    "phone": "+20 2 3383 8823",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza",
+      "https://commons.wikimedia.org/wiki/Category:Great_Pyramid_of_Giza"
+    ]
+  },
+  {
+    "name": "Great Sphinx of Giza",
+    "slug": "great-sphinx-giza",
+    "type": "archaeological",
+    "description": "A limestone statue of a reclining sphinx with the head of a human and the body of a lion. Facing directly from west to east, it stands on the Giza Plateau. The face of the Sphinx is believed to represent Pharaoh Khafre.",
+    "shortDescription": "Iconic limestone statue with a human head and lion body, dating to reign of Khafre.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Great_Sphinx_of_Giza_-_20080716a.jpg/1280px-Great_Sphinx_of_Giza_-_20080716a.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1376, 29.9753]
+    },
+    "address": "Al Haram, Giza Governorate",
+    "ticketPrice": 240,
+    "openingHours": "8:00 AM - 5:00 PM daily",
+    "rating": 4.7,
+    "tags": ["sphinx", "ancient-egypt", "limestone", "pharaoh", "khafre"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Great_Sphinx_of_Giza"
+    ]
+  },
+  {
+    "name": "Pyramid of Khafre",
+    "slug": "pyramid-khafre",
+    "type": "archaeological",
+    "description": "The second-tallest and second-largest of the 3 Ancient Egyptian Pyramids of Giza. Built as the tomb of the Fourth-Dynasty Pharaoh Khafre, who ruled c. 2558−2532 BCE. It retains some of its original casing stones at the apex.",
+    "shortDescription": "Second largest pyramid at Giza, notable for retaining casing stones at its peak.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Khafre%27s_Pyramid_Giza_Egypt_in_2015_2.jpg/1280px-Khafre%27s_Pyramid_Giza_Egypt_in_2015_2.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1308, 29.9763]
+    },
+    "address": "Al Haram, Giza Governorate",
+    "ticketPrice": 100,
+    "openingHours": "8:00 AM - 5:00 PM daily",
+    "rating": 4.6,
+    "tags": ["pyramids", "ancient-egypt", "khafre", "pharaoh"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Pyramid_of_Khafre"
+    ]
+  },
+  {
+    "name": "Pyramid of Menkaure",
+    "slug": "pyramid-menkaure",
+    "type": "archaeological",
+    "description": "The smallest of the three main Pyramids of Giza. Built to serve as the tomb of the Fourth Dynasty Pharaoh Menkaure. The pyramid's date of construction is unknown, because Menkaure's reign has not been accurately defined.",
+    "shortDescription": "Smallest of the three main Giza pyramids, built for Pharaoh Menkaure.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Menkaure_Pyramid.jpg/1280px-Menkaure_Pyramid.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1281, 29.9722]
+    },
+    "address": "Al Haram, Giza Governorate",
+    "ticketPrice": 100,
+    "openingHours": "8:00 AM - 5:00 PM daily",
+    "rating": 4.5,
+    "tags": ["pyramids", "ancient-egypt", "menkaure", "pharaoh"],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Pyramid_of_Menkaure"
+    ]
+  },
+  {
+    "name": "Pharaonic Village",
+    "slug": "pharaonic-village",
+    "type": "entertainment",
+    "description": "A unique living museum on Jacob's Island in Cairo, offering an interactive journey through ancient Egyptian history with costumed performers, replica buildings, and demonstrations of ancient crafts.",
+    "shortDescription": "Interactive living museum showcasing ancient Egyptian life with performances and replicas.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Pharaonic_Village_entrance.jpg/1280px-Pharaonic_Village_entrance.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.2089, 30.0067]
+    },
+    "address": "3 Al-Bahr Al-Aazam St, Giza",
+    "ticketPrice": 200,
+    "openingHours": "9:00 AM - 5:00 PM daily",
+    "rating": 4.2,
+    "tags": ["museum", "family", "entertainment", "educational", "ancient-egypt"],
+    "phone": "+20 2 3571 8675",
+    "website": "http://www.pharaonicvillage.com",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Pharaonic_Village"
+    ]
+  },
+  {
+    "name": "Dream Park",
+    "slug": "dream-park-giza",
+    "type": "entertainment",
+    "description": "Egypt's largest amusement park featuring over 30 rides and attractions, including roller coasters, water rides, and family entertainment areas spread across themed zones.",
+    "shortDescription": "Egypt's largest amusement park with 30+ rides and themed entertainment zones.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Dream_Park_Cairo.jpg/1280px-Dream_Park_Cairo.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.0177, 30.0719]
+    },
+    "address": "Wahat Road, 6th of October City, Giza",
+    "ticketPrice": 250,
+    "openingHours": "10:00 AM - 12:00 AM (weekends), 10:00 AM - 10:00 PM (weekdays)",
+    "rating": 4.0,
+    "tags": ["amusement-park", "family", "rides", "entertainment"],
+    "phone": "+20 2 3835 2929",
+    "website": "http://www.dreampark-eg.com",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Dream_Park"
+    ]
+  },
+  {
+    "name": "Mena House Hotel",
+    "slug": "mena-house-hotel",
+    "type": "hotels",
+    "description": "Historic luxury hotel with stunning views of the Great Pyramids. Originally built in 1869 as a royal hunting lodge, it has hosted royalty, heads of state, and celebrities for over 150 years.",
+    "shortDescription": "Historic 5-star luxury hotel with direct pyramid views, dating back to 1869.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Mena_House_Hotel.jpg/1280px-Mena_House_Hotel.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1318, 29.9858]
+    },
+    "address": "6 Pyramids Road, Giza",
+    "ticketPrice": 0,
+    "openingHours": "24 hours",
+    "rating": 4.7,
+    "stars": 5,
+    "tags": ["luxury", "historic", "pyramid-view", "5-star"],
+    "phone": "+20 2 3377 3222",
+    "website": "https://www.marriott.com/hotels/travel/caimb-marriott-mena-house-cairo/",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Mena_House"
+    ]
+  },
+  {
+    "name": "Steigenberger Pyramids Cairo",
+    "slug": "steigenberger-pyramids",
+    "type": "hotels",
+    "description": "Modern 5-star hotel offering panoramic views of the Pyramids from its rooftop pool and rooms. Features international dining, spa facilities, and close proximity to the Giza Plateau.",
+    "shortDescription": "5-star hotel with rooftop pool and stunning pyramid views.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Steigenberger_Hotel_Cairo.jpg/1280px-Steigenberger_Hotel_Cairo.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1456, 29.9847]
+    },
+    "address": "Al Ahram Street, Giza",
+    "ticketPrice": 0,
+    "openingHours": "24 hours",
+    "rating": 4.4,
+    "stars": 5,
+    "tags": ["luxury", "pool", "pyramid-view", "5-star", "spa"],
+    "phone": "+20 2 3377 3500",
+    "sources": [
+      "https://www.steigenberger.com/hotels/all-hotels/egypt/cairo/steigenberger-hotel-and-nelson-village-cairo"
+    ]
+  },
+  {
+    "name": "Sound and Light Show at the Pyramids",
+    "slug": "sound-light-pyramids",
+    "type": "events",
+    "description": "Spectacular nightly show at the Giza Pyramids complex featuring dramatic narration, music, and colorful lighting that brings the story of ancient Egypt to life against the backdrop of the pyramids and Sphinx.",
+    "shortDescription": "Nightly multimedia show illuminating the pyramids with narration and music.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Giza_Pyramids_Sound_and_Light.jpg/1280px-Giza_Pyramids_Sound_and_Light.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1365, 29.9756]
+    },
+    "address": "Pyramids Sound and Light Square, Al Haram, Giza",
+    "ticketPrice": 300,
+    "openingHours": "Shows at 6:30 PM, 7:30 PM, and 8:30 PM (varies by season)",
+    "rating": 4.3,
+    "tags": ["show", "night-entertainment", "cultural", "pyramids"],
+    "phone": "+20 2 3385 2880",
+    "eventDate": null,
+    "sources": [
+      "https://en.wikipedia.org/wiki/Sound_and_light_show"
+    ]
+  },
+  {
+    "name": "Giza Plateau Archaeological Tours",
+    "slug": "giza-plateau-tours",
+    "type": "events",
+    "description": "Regular guided archaeological tours of the Giza Plateau led by Egyptologists, offering in-depth exploration of the pyramids, temples, and tombs with expert historical commentary.",
+    "shortDescription": "Expert-led archaeological tours of the Giza Plateau and pyramid complex.",
+    "images": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Giza_Plateau_Tour.jpg/1280px-Giza_Plateau_Tour.jpg"
+    ],
+    "location": {
+      "type": "Point",
+      "coordinates": [31.1313, 29.9765]
+    },
+    "address": "Giza Plateau, Al Haram, Giza",
+    "ticketPrice": 500,
+    "openingHours": "Daily tours at 9:00 AM and 2:00 PM",
+    "rating": 4.6,
+    "tags": ["tour", "educational", "archaeology", "guided"],
+    "eventDate": null,
+    "sources": [
+      "https://www.egypt.travel/en/things-to-do/giza-plateau"
+    ]
+  }
+]
