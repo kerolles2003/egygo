@@ -32,7 +32,7 @@ export const VerifyEmailPage = () => {
             await verifyOTP.mutateAsync({ email, otp });
             // On success, redirect to login
             navigate('/login', { state: { message: 'Email verified successfully! Please login.' } });
-        } catch (error) {
+        } catch {
             // Error handled by hook/toast usually, but we can show inline if needed
         }
     };
@@ -41,7 +41,7 @@ export const VerifyEmailPage = () => {
         try {
             await resendOTP.mutateAsync({ email });
             alert('OTP resent successfully!');
-        } catch (error) {
+        } catch {
             // Error handled by hook
         }
     };
@@ -58,10 +58,11 @@ export const VerifyEmailPage = () => {
                         label="Verification Code"
                         value={otp}
                         onChange={(e) => setOtp(e.target.value)}
-                        placeholder="Enter 6-digit code"
-                        maxLength={6}
+                        placeholder="Enter 4-digit code"
+                        maxLength={4}
                         required
-                        pattern="[0-9]{6}"
+                        pattern="[0-9]{4}"
+                        inputMode="numeric"
                     />
 
                     <div className="flex flex-col space-y-3">
