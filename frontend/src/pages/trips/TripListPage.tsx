@@ -8,8 +8,8 @@ export const TripListPage = () => {
     const { user } = useAuth();
     const isTourist = user?.role === 'tourist';
 
-    const { data: touristTrips, isLoading: loadingTourist } = useTouristTrips();
-    const { data: guideTrips, isLoading: loadingGuide } = useGuideTrips();
+    const { data: touristTrips, isLoading: loadingTourist } = useTouristTrips({ enabled: isTourist });
+    const { data: guideTrips, isLoading: loadingGuide } = useGuideTrips(undefined, { enabled: !isTourist });
 
     const trips = isTourist ? touristTrips?.data : guideTrips?.data;
     const isLoading = isTourist ? loadingTourist : loadingGuide;

@@ -130,6 +130,7 @@ export const endCall = asyncHandler(async (req, res) => {
     callId,
     reason || "completed"
   );
+  console.log(`[CALL_DEBUG] Ended call ${callId} (User: ${userId}, Reason: ${reason || "completed"})`);
 
   res.status(HTTP_STATUS.OK).json({
     success: true,

@@ -27,6 +27,74 @@ export interface Guide {
     rating: number;
     totalTrips: number;
     documents?: GuideDocument[];
+    location?: {
+        type: 'Point';
+        coordinates: [number, number];
+        address?: string;
+    };
+    province?: Province | string;
+    provinces?: Province[] | string[];
+}
+
+
+export interface Trip {
+    _id: string;
+    tourist: User;
+    guide?: Guide | string; // Legacy field, kept for compatibility
+    selectedGuide?: Guide | string; // New flow field
+    startAt: string;
+    durationHours?: number; // Legacy
+    totalDurationMinutes?: number; // New flow
+    meetingAddress?: string;
+    meetingPoint?: {
+        type: 'Point';
+        coordinates: [number, number];
+        address?: string;
+    };
+    provinceId?: string; // New flow
+    notes?: string;
+    status: 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'selecting_guide' | 'awaiting_call' | 'in_call' | 'pending_confirmation' | 'rejected';
+    totalPrice?: number;
+    negotiatedPrice?: number;
+    cancellationReason?: string;
+    cancelledBy?: 'tourist' | 'guide' | 'admin';
+    cancelledAt?: string;
+    itinerary?: TripItineraryItem[];
+    candidateGuides?: Guide[] | string[];
+    callSessions?: CallSession[];
+    callId?: string; // Active call ID for the trip
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface CreateTripRequest {
+    startAt: string;
+    meetingAddress: string;
+    meetingPoint?: {
+        type: 'Point';
+        coordinates: [number, number];
+    };
+    totalDurationMinutes?: number;
+    notes?: string;
+    itinerary?: {
+        placeId: string;
+        visitDurationMinutes: number;
+        notes?: string;
+    }[];
+    createdFromPlaceId?: string;
+    provinceId?: string;
+    meta?: any;
+}
+
+export interface UpdateProfileRequest {
+    name?: string;
+    phone?: string;
+    bio?: string;
+    pricePerHour?: number;
+    languages?: string[];
+    preferences?: string[];
+    province?: string;
+    provinces?: string[];
 }
 
 export interface GuideDocument {
@@ -39,39 +107,21 @@ export interface GuideDocument {
     uploadedAt: string;
 }
 
-export interface Trip {
-    _id: string;
-    tourist: User;
-    guide?: Guide;
-    startAt: string;
-    durationHours?: number;
-    meetingAddress?: string;
-    meetingPoint?: {
-        type: 'Point';
-        coordinates: [number, number];
-        address: string;
-    };
-    notes?: string;
-    status: 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'selecting_guide' | 'awaiting_call' | 'pending_confirmation' | 'rejected';
-    totalPrice?: number;
-    cancellationReason?: string;
-    cancelledBy?: 'tourist' | 'guide' | 'admin';
-    cancelledAt?: string;
-    itinerary?: TripItineraryItem[];
-    candidateGuides?: Guide[];
-    callSessions?: CallSession[];
-    createdAt: string;
-    updatedAt: string;
-}
+
 
 export interface CallSession {
-    _id: string;
-    tripId: string;
-    channelName: string;
-    status: 'active' | 'ended';
+    callId: string; // Used in trip.callSessions
+    _id?: string; // Used when fetching call session directly
+    tripId?: string;
+    channelName?: string;
+    status?: 'active' | 'ended';
     startedAt: string;
     endedAt?: string;
-    participants: {
+    duration?: number;
+    summary?: string;
+    negotiatedPrice?: number;
+    endReason?: string;
+    participants?: {
         userId: string;
         role: 'tourist' | 'guide';
         joinedAt: string;
@@ -92,7 +142,7 @@ export interface JoinCallResponse {
 export interface TripItineraryItem {
     placeId: string;
     visitDurationMinutes: number;
-    ticketRequired: boolean;
+    ticketRequired?: boolean;
     notes?: string;
 }
 
@@ -181,6 +231,66 @@ export interface PaginatedResponse<T> {
     };
 }
 
+// New Flow Specific Responses
+export interface CreateTripResponse {
+    success: boolean;
+    message: string;
+    data: Guide[]; // Available guides
+    pagination: {
+        total: number;
+        page: number;
+        pages: number;
+    };
+    trip: Trip;
+    nextStep: string;
+    nextEndpoint: string;
+}
+
+export interface GetGuidesResponse {
+    success: boolean;
+    data: Guide[];
+    pagination: {
+        total: number;
+        page: number;
+        pages: number;
+    };
+    trip: Trip;
+}
+
+export interface SelectGuideResponse {
+    success: boolean;
+    message: string;
+    trip: Trip;
+    guide: Guide;
+    nextStep: string;
+    nextEndpoint: string;
+}
+
+export interface InitiateCallResponse {
+    success: boolean;
+    message: string;
+    callId: string;
+    callSession: CallSession;
+    trip: Trip;
+    guide: {
+        id: string;
+        name: string;
+    };
+}
+
+export interface EndCallResponse {
+    success: boolean;
+    message: string;
+    trip: Trip;
+    callSummary: {
+        callId: string;
+        duration: number;
+        summary: string;
+        negotiatedPrice: number;
+    };
+    nextStep: string;
+}
+
 export interface ApiError {
     success: boolean;
     message: string;
@@ -202,6 +312,7 @@ export interface RegisterRequest {
 export interface LoginRequest {
     email: string;
     password: string;
+    name?: string; // Sometimes used for auto-register
 }
 
 export interface CreateTripRequest {
@@ -216,15 +327,11 @@ export interface CreateTripRequest {
     itinerary?: {
         placeId: string;
         visitDurationMinutes: number;
-        ticketRequired: boolean;
         notes?: string;
     }[];
-    // Optional fields for direct creation
-    guideId?: string;
-    negotiatedPrice?: number;
-    agreedByBoth?: boolean;
-    agreementNote?: string;
-    durationHours?: number; // Kept for form compatibility if needed, but should be mapped to totalDurationMinutes
+    createdFromPlaceId?: string;
+    provinceId?: string;
+    meta?: any;
 }
 
 export interface UpdateProfileRequest {
@@ -234,4 +341,6 @@ export interface UpdateProfileRequest {
     pricePerHour?: number;
     languages?: string[];
     preferences?: string[];
+    province?: string;
+    provinces?: string[];
 }

@@ -44,6 +44,10 @@ const guideSchema = new mongoose.Schema(
       ref: 'Province',
       index: true,
     },
+    provinces: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Province',
+    }],
     name: {
       type: String,
       required: true,

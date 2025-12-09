@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { useTouristProfile, useUpdateTouristProfile } from '../../hooks/queries/useTouristQueries';
 import { useGuideProfile, useCreateOrUpdateProfile } from '../../hooks/queries/useGuideQueries';
+import { useProvinces } from '../../hooks/queries/usePlaceQueries';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
@@ -23,8 +24,12 @@ export const ProfilePage = () => {
     const [formData, setFormData] = useState({
         bio: '',
         pricePerHour: 0,
+
         preferences: [] as string[],
+        provinces: [] as string[],
     });
+
+    const { data: provincesData } = useProvinces();
 
     // Initialize form data when profile loads
     if (profile && !isEditing && formData.bio === '' && formData.preferences.length === 0) {
@@ -39,7 +44,8 @@ export const ProfilePage = () => {
                 setFormData(prev => ({
                     ...prev,
                     bio: guide.bio || '',
-                    pricePerHour: guide.pricePerHour || 0
+                    pricePerHour: guide.pricePerHour || 0,
+                    provinces: guide.provinces?.map((p: any) => typeof p === 'string' ? p : p._id) || (guide.province ? [typeof guide.province === 'string' ? guide.province : guide.province._id] : [])
                 }));
             }
         }
@@ -56,7 +62,8 @@ export const ProfilePage = () => {
             } else {
                 await updateGuide.mutateAsync({
                     bio: formData.bio,
-                    pricePerHour: Number(formData.pricePerHour)
+                    pricePerHour: Number(formData.pricePerHour),
+                    provinces: formData.provinces
                 });
             }
             setIsEditing(false);
@@ -112,6 +119,27 @@ export const ProfilePage = () => {
                                             value={formData.pricePerHour}
                                             onChange={(e) => setFormData({ ...formData, pricePerHour: Number(e.target.value) })}
                                         />
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Served Provinces</label>
+                                            <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto border rounded-md p-2">
+                                                {provincesData?.data?.map((province: any) => (
+                                                    <label key={province._id} className="flex items-center space-x-2">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={formData.provinces.includes(province._id)}
+                                                            onChange={(e) => {
+                                                                const newProvinces = e.target.checked
+                                                                    ? [...formData.provinces, province._id]
+                                                                    : formData.provinces.filter(id => id !== province._id);
+                                                                setFormData({ ...formData, provinces: newProvinces });
+                                                            }}
+                                                            className="rounded text-amber-500 focus:ring-amber-500"
+                                                        />
+                                                        <span className="text-sm text-gray-700">{province.name}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
                                     </>
                                 )}
                                 {isTourist && (
@@ -149,6 +177,14 @@ export const ProfilePage = () => {
                                         <div>
                                             <dt className="text-sm font-medium text-gray-500">Rating</dt>
                                             <dd className="mt-1 text-sm text-gray-900">{profile?.rating || 'N/A'} ⭐</dd>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <dt className="text-sm font-medium text-gray-500">Served Provinces</dt>
+                                            <dd className="mt-1 text-sm text-gray-900">
+                                                {profile?.provinces?.length
+                                                    ? profile.provinces.map((p: any) => typeof p === 'string' ? 'Unknown' : p.name).join(', ')
+                                                    : (profile?.province ? (typeof profile.province === 'string' ? 'Unknown' : profile.province.name) : 'No provinces selected.')}
+                                            </dd>
                                         </div>
                                     </>
                                 ) : (

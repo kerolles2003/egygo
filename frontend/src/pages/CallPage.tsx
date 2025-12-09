@@ -1,46 +1,77 @@
 import { useEffect, useState, useRef } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import AgoraRTC from 'agora-rtc-sdk-ng';
 import type { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
 import { callService } from '../api/services/callService';
-import { Mic, MicOff, Video, VideoOff, PhoneOff } from 'lucide-react';
+import { tripService } from '../api/services/tripService';
+import { Mic, MicOff, Video, VideoOff, PhoneOff, X } from 'lucide-react';
 
 export const CallPage = () => {
-    const { callId } = useParams<{ callId: string }>();
-    const [searchParams] = useSearchParams();
-    const tripId = searchParams.get('tripId');
+    const { callId: paramCallId, tripId: paramTripId } = useParams<{ callId?: string; tripId?: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
 
+    // State for call logic
+    const [activeCallId, setActiveCallId] = useState<string | null>(paramCallId || null);
     const [joined, setJoined] = useState(false);
     const [localVideoTrack, setLocalVideoTrack] = useState<ICameraVideoTrack | null>(null);
     const [localAudioTrack, setLocalAudioTrack] = useState<IMicrophoneAudioTrack | null>(null);
     const [remoteUsers, setRemoteUsers] = useState<any[]>([]);
-
     const [micOn, setMicOn] = useState(true);
     const [cameraOn, setCameraOn] = useState(true);
+    const [isInitiating, setIsInitiating] = useState(false);
+
+    // State for End Call Modal
+    const [showEndModal, setShowEndModal] = useState(false);
+    const [summary, setSummary] = useState('');
+    const [negotiatedPrice, setNegotiatedPrice] = useState('');
+    const [isEnding, setIsEnding] = useState(false);
 
     const client = useRef<IAgoraRTCClient | null>(null);
 
+    // Effect to initiate call if tripId is provided but no callId
     useEffect(() => {
-        if (!callId) return;
+        const initiateCall = async () => {
+            if (paramTripId && !activeCallId && !isInitiating) {
+                setIsInitiating(true);
+                try {
+                    const response = await tripService.initiateCall(paramTripId);
+                    setActiveCallId(response.callId);
+                    // Update URL without reloading
+                    window.history.replaceState(null, '', `/calls/${response.callId}?tripId=${paramTripId}`);
+                } catch (error) {
+                    console.error("Failed to initiate call:", error);
+                    alert("Failed to initiate call. Please try again.");
+                    navigate(`/trips/${paramTripId}`);
+                } finally {
+                    setIsInitiating(false);
+                }
+            }
+        };
+
+        initiateCall();
+    }, [paramTripId, activeCallId, navigate, isInitiating]);
+
+    // Effect to join call once we have a callId
+    useEffect(() => {
+        if (!activeCallId) return;
 
         let mounted = true;
 
-        const initCall = async () => {
+        const joinCall = async () => {
             try {
                 // 1. Get Token and Join Details
-                const joinData = await callService.joinCall(callId);
-                // joinData should match JoinCallResponse: { appId, channelName, uid, token, role, ... }
-                // Note: callService.joinCall returns ApiResponse<any>, so we access data.
+                const joinData = await callService.joinCall(activeCallId);
                 const { appId, channelName, uid, token } = (joinData as any).data || joinData;
 
                 if (!appId || !token) {
-                    console.error("Missing Agora credentials", joinData);
-                    alert("Failed to join call: Missing credentials");
-                    return;
+                    throw new Error("Missing Agora credentials");
                 }
 
                 if (!mounted) return;
+
+                // Disable log upload to prevent ad-blocker errors
+                AgoraRTC.disableLogUpload();
 
                 // 2. Create Client
                 client.current = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
@@ -50,7 +81,6 @@ export const CallPage = () => {
                     await client.current?.subscribe(user, mediaType);
                     if (mediaType === 'video') {
                         setRemoteUsers(prev => {
-                            // Avoid duplicates
                             if (prev.find(u => u.uid === user.uid)) return prev;
                             return [...prev, user];
                         });
@@ -80,33 +110,33 @@ export const CallPage = () => {
                 if (mounted) {
                     setLocalAudioTrack(audioTrack);
                     setLocalVideoTrack(videoTrack);
+                    await client.current.publish([audioTrack, videoTrack]);
                 } else {
                     audioTrack.close();
                     videoTrack.close();
-                    return;
                 }
-
-                await client.current.publish([audioTrack, videoTrack]);
 
             } catch (error) {
                 console.error("Error joining call:", error);
                 alert("Error joining call. Please try again.");
-                if (mounted) navigate(tripId ? `/trips/${tripId}` : '/trips');
+                // Try to go back to trip details if possible
+                const tripId = paramTripId || new URLSearchParams(location.search).get('tripId');
+                if (tripId) navigate(`/trips/${tripId}`);
+                else navigate('/trips');
             }
         };
 
-        initCall();
+        joinCall();
 
         return () => {
             mounted = false;
-            // Cleanup
             localAudioTrack?.close();
             localVideoTrack?.close();
             client.current?.leave();
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [callId]);
+    }, [activeCallId, paramTripId, navigate, location.search]);
 
+    // Track playing effects
     useEffect(() => {
         if (localVideoTrack && joined) {
             localVideoTrack.play('local-player');
@@ -137,24 +167,52 @@ export const CallPage = () => {
         }
     };
 
-    const handleEndCall = async () => {
-        if (confirm("End the call?")) {
-            try {
-                // Clean up local tracks before leaving
-                localAudioTrack?.close();
-                localVideoTrack?.close();
-                await client.current?.leave();
+    const handleHangUpClick = () => {
+        setShowEndModal(true);
+    };
 
-                await callService.endCall(callId!, { endReason: 'completed' });
-            } catch (e) {
-                console.error("Error ending call backend", e);
-            }
-            navigate(tripId ? `/trips/${tripId}` : '/trips');
+    const submitEndCall = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!activeCallId) return;
+
+        setIsEnding(true);
+        try {
+            // Clean up local tracks
+            localAudioTrack?.close();
+            localVideoTrack?.close();
+            await client.current?.leave();
+
+            await callService.endCall(activeCallId, {
+                endReason: 'completed',
+                summary,
+                negotiatedPrice: negotiatedPrice ? Number(negotiatedPrice) : undefined
+            });
+
+            // Navigate back to trip details
+            const tripId = paramTripId || new URLSearchParams(location.search).get('tripId');
+            if (tripId) navigate(`/trips/${tripId}`);
+            else navigate('/trips');
+
+        } catch (error) {
+            console.error("Error ending call:", error);
+            alert("Failed to submit call details. Please try again.");
+            setIsEnding(false);
         }
     };
 
+    if (isInitiating) {
+        return (
+            <div className="h-screen bg-gray-900 flex items-center justify-center text-white">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-500 mx-auto mb-4"></div>
+                    <p>Initiating secure call...</p>
+                </div>
+            </div>
+        );
+    }
+
     return (
-        <div className="h-screen bg-gray-900 flex flex-col">
+        <div className="h-screen bg-gray-900 flex flex-col relative">
             <div className="flex-1 relative">
                 {/* Remote Videos Grid */}
                 <div className="absolute inset-0 flex flex-wrap items-center justify-center p-4 gap-4">
@@ -180,13 +238,64 @@ export const CallPage = () => {
                 <button onClick={toggleMic} className={`p-4 rounded-full ${micOn ? 'bg-gray-600 hover:bg-gray-500' : 'bg-red-600 hover:bg-red-700'} text-white transition-colors`}>
                     {micOn ? <Mic /> : <MicOff />}
                 </button>
-                <button onClick={handleEndCall} className="p-4 rounded-full bg-red-600 hover:bg-red-700 text-white transition-colors">
+                <button onClick={handleHangUpClick} className="p-4 rounded-full bg-red-600 hover:bg-red-700 text-white transition-colors">
                     <PhoneOff />
                 </button>
                 <button onClick={toggleCamera} className={`p-4 rounded-full ${cameraOn ? 'bg-gray-600 hover:bg-gray-500' : 'bg-red-600 hover:bg-red-700'} text-white transition-colors`}>
                     {cameraOn ? <Video /> : <VideoOff />}
                 </button>
             </div>
+
+            {/* End Call Modal */}
+            {showEndModal && (
+                <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl max-w-md w-full p-6">
+                        <div className="flex justify-between items-center mb-6">
+                            <h2 className="text-xl font-bold text-gray-900">End Call & Summary</h2>
+                            <button onClick={() => setShowEndModal(false)} className="text-gray-400 hover:text-gray-600">
+                                <X className="w-6 h-6" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={submitEndCall} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Call Summary</label>
+                                <textarea
+                                    value={summary}
+                                    onChange={(e) => setSummary(e.target.value)}
+                                    className="w-full rounded-lg border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                                    rows={3}
+                                    placeholder="What did you discuss?"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Agreed Price (EGP)</label>
+                                <input
+                                    type="number"
+                                    value={negotiatedPrice}
+                                    onChange={(e) => setNegotiatedPrice(e.target.value)}
+                                    className="w-full rounded-lg border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                                    placeholder="e.g. 500"
+                                    required
+                                />
+                                <p className="text-xs text-gray-500 mt-1">Enter the final price agreed upon during the call.</p>
+                            </div>
+
+                            <div className="pt-2">
+                                <button
+                                    type="submit"
+                                    disabled={isEnding}
+                                    className="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors disabled:opacity-70"
+                                >
+                                    {isEnding ? 'Ending Call...' : 'Confirm & End Call'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

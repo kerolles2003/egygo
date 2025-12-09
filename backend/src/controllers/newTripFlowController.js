@@ -44,17 +44,13 @@ export const getTripGuides = asyncHandler(async (req, res) => {
     limit: req.query.limit,
   };
 
-  const result = await newTripFlowService.getTripCompatibleGuides(tripId, filters);
+  const { guides, pagination, trip } = await newTripFlowService.getTripCompatibleGuides(tripId, filters);
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
-    data: result.guides,
-    pagination: {
-      total: result.total,
-      page: result.page,
-      pages: result.pages,
-    },
-    trip: result.trip,
+    data: guides,
+    pagination,
+    trip,
   });
 });
 

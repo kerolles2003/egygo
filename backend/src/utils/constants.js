@@ -42,6 +42,10 @@ export const AUDIT_ACTIONS = {
   LOGIN: 'login',
   LOGOUT: 'logout',
   PASSWORD_CHANGE: 'password_change',
+  CREATE_TRIP: 'create_trip',
+  SELECT_GUIDE_FOR_TRIP: 'select_guide_for_trip',
+  INITIATE_TRIP_CALL: 'initiate_trip_call',
+  END_TRIP_CALL: 'end_trip_call',
 };
 
 export const ALLOWED_FILE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];

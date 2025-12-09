@@ -242,5 +242,6 @@ router.put('/trips/:id/reject', guideController.rejectTrip);
 router.put('/trips/:id/complete', guideController.completeTrip);
 router.put('/trips/:id/cancel', guideController.cancelTrip);
 router.put('/trips/:id/propose-change', validate(validateTripProposal), guideController.proposeChange);
+router.get('/calls/incoming', guideController.getIncomingCalls);
 
 export default router;

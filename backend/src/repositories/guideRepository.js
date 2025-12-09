@@ -42,10 +42,10 @@ class GuideRepository {
     }
 
     try {
-      return await Guide.findOne({ user: userId }).populate(
-        "user",
-        "-password"
-      );
+      return await Guide.findOne({ user: userId })
+        .populate("user", "-password")
+        .populate("province", "name slug")
+        .populate("provinces", "name slug");
     } catch (error) {
       console.error("Error in guideRepository.findByUserId:", error);
       if (error.name === "CastError") {
@@ -71,6 +71,8 @@ class GuideRepository {
 
     return await Guide.find(filter)
       .populate("user", "name email avatar")
+      .populate("province", "name slug")
+      .populate("provinces", "name slug")
       .sort(sort)
       .skip(skip)
       .limit(limit);
@@ -145,7 +147,12 @@ class GuideRepository {
    * Find guides by province with filters
    */
   async findByProvince(provinceId, filters = {}, options = {}) {
-    const query = { province: provinceId };
+    const query = {
+      $or: [
+        { province: provinceId },
+        { provinces: provinceId }
+      ]
+    };
 
     if (filters.language) {
       query.languages = filters.language;
@@ -202,18 +209,24 @@ class GuideRepository {
    * Upsert guide by user ID (idempotent)
    */
   async upsertByUserId(userId, guideData) {
-    return await Guide.findOneAndUpdate(
-      { user: userId },
-      { $set: guideData },
-      {
-        new: true,
-        upsert: true,
-        runValidators: true,
-        setDefaultsOnInsert: true,
-      }
-    )
-      .populate("user", "name email avatar")
-      .populate("province", "name slug");
+    try {
+      return await Guide.findOneAndUpdate(
+        { user: userId },
+        { $set: guideData },
+        {
+          new: true,
+          upsert: true,
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        }
+      )
+        .populate("user", "name email avatar")
+        .populate("province", "name slug")
+        .populate("provinces", "name slug");
+    } catch (error) {
+      console.error("Error in guideRepository.upsertByUserId:", error);
+      throw error;
+    }
   }
 
   /**

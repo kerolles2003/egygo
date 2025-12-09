@@ -8,6 +8,7 @@ import { AttractionListPage } from './pages/AttractionListPage';
 import { TripListPage } from './pages/trips/TripListPage';
 import { TripDetailPage } from './pages/trips/TripDetailPage';
 import { CreateTripPage } from './pages/trips/CreateTripPage';
+import { TripGuidesPage } from './pages/trips/TripGuidesPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { GuideDashboard } from './pages/guide/GuideDashboard';
 import { GuideApplyPage } from './pages/guide/GuideApplyPage';
@@ -43,6 +44,7 @@ function App() {
           {/* Protected Routes - Ideally wrapped in a RequireAuth component */}
           <Route path="trips" element={<TripListPage />} />
           <Route path="trips/create" element={<CreateTripPage />} />
+          <Route path="trips/:tripId/guides" element={<TripGuidesPage />} />
           <Route path="trips/:id" element={<TripDetailPage />} />
           <Route path="profile" element={<ProfilePage />} />
 
@@ -58,6 +60,8 @@ function App() {
 
           {/* Call Routes */}
           <Route path="calls/:callId" element={<CallPage />} />
+          {/* New route for initiating call from trip */}
+          <Route path="trips/:tripId/call" element={<CallPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

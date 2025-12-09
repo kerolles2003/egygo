@@ -3,6 +3,7 @@ import tripRepository from "../repositories/tripRepository.js";
 import guideRepository from "../repositories/guideRepository.js";
 import userRepository from "../repositories/userRepository.js";
 import attractionRepository from "../repositories/attractionRepository.js";
+import * as placeRepository from "../repositories/placeRepository.js";
 import callService from "./callService.js";
 import notificationService from "./notificationService.js";
 import {
@@ -37,7 +38,13 @@ class NewTripFlowService {
       itinerary,
       notes,
       createdFromPlaceId,
+      provinceId, // Optional: manually selected province
     } = tripData;
+
+    // Validate provinceId if provided
+    if (provinceId && !mongoose.Types.ObjectId.isValid(provinceId)) {
+      throw new Error("Invalid province ID");
+    }
 
     // Validate tourist exists
     const tourist = await userRepository.findById(touristId);
@@ -89,21 +96,18 @@ class NewTripFlowService {
 
     // Handle createdFromPlaceId - lookup and log if not found, but don't fail
     let resolvedCreatedFromPlaceId = null;
+    let resolvedProvinceId = provinceId || null;
+
     if (createdFromPlaceId) {
       try {
-        // Try both ObjectId and slug lookup
-        let place = null;
-        try {
-          place = await attractionRepository.findById(createdFromPlaceId);
-        } catch (err) {
-          // If ObjectId lookup fails, it might be a slug - log but continue
-          console.log(
-            `[NewTripFlow] ObjectId lookup failed for createdFromPlaceId ${createdFromPlaceId}`
-          );
-        }
+        // Use placeRepository to find the place and its province
+        let place = await placeRepository.findById(createdFromPlaceId);
 
         if (place) {
           resolvedCreatedFromPlaceId = place._id;
+          if (place.province) {
+            resolvedProvinceId = place.province._id || place.province;
+          }
         } else {
           console.warn(
             `[NewTripFlow] Place not found for createdFromPlaceId: ${createdFromPlaceId}. Creating trip without place reference.`
@@ -116,6 +120,11 @@ class NewTripFlowService {
         );
         // Continue processing - do NOT throw
       }
+    } else if (!resolvedProvinceId) {
+      // If neither place nor province is provided, throw error
+      throw new Error(
+        "Trip must have either a place (createdFromPlaceId) or a provinceId."
+      );
     }
 
     // Extract meta from tripData if provided, or use defaults
@@ -147,7 +156,9 @@ class NewTripFlowService {
         createdFromPlaceId: resolvedCreatedFromPlaceId,
         agreementSource,
         agreementNote,
+        provinceId: resolvedProvinceId, // Store in meta as well for backup
       },
+      provinceId: resolvedProvinceId, // Store at top level
     };
 
     // Only include meetingPoint if it has valid coordinates
@@ -184,8 +195,16 @@ class NewTripFlowService {
     try {
       // Build query for compatible guides
       const query = {
-        isVerified: true,
+        // isVerified: true, // Allow unverified guides for now
       };
+
+      // Filter by province if available
+      if (resolvedProvinceId) {
+        query.$or = [
+          { province: resolvedProvinceId },
+          { provinces: resolvedProvinceId },
+        ];
+      }
 
       // Get all verified guides
       let guides = await guideRepository.findAll(query);
@@ -263,6 +282,21 @@ class NewTripFlowService {
       throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
     }
 
+    // If trip already has a confirmed guide or is past the selection stage, return empty
+    if (
+      trip.status === "in_call" ||
+      trip.status === "pending_confirmation" ||
+      trip.status === "confirmed" ||
+      trip.status === "in_progress" ||
+      trip.status === "completed"
+    ) {
+      return {
+        guides: [],
+        pagination: { total: 0, page: 1, limit: 20, pages: 0 },
+        trip,
+      };
+    }
+
     if (trip.status !== "selecting_guide" && trip.status !== "awaiting_call") {
       throw new Error(
         "Cannot get guides for trips that already have a confirmed guide"
@@ -271,22 +305,88 @@ class NewTripFlowService {
 
     // Build query for compatible guides
     const query = {
-      isVerified: true,
+      // isVerified: true, // Allow unverified guides for now
+      isActive: true, // Ensure guide is active
     };
+
+    // Resolve province ID (handle both place-based and province-based)
+    let resolvedProvinceId = trip.provinceId;
+
+    // If not directly on trip, try to resolve from place if available
+    if (!resolvedProvinceId && trip.meta && trip.meta.createdFromPlaceId) {
+      try {
+        const place = await placeRepository.findById(
+          trip.meta.createdFromPlaceId
+        );
+        if (place && place.province) {
+          resolvedProvinceId = place.province._id || place.province;
+        }
+      } catch (err) {
+        console.warn(
+          `[NewTripFlow] Failed to resolve province from place ${trip.meta.createdFromPlaceId}:`,
+          err.message
+        );
+      }
+    }
+
+    console.log("[GUIDES_DEBUG] tripId =", trip._id.toString());
+    console.log("[GUIDES_DEBUG] trip.provinceId =", trip.provinceId);
+    console.log(
+      "[GUIDES_DEBUG] derivedProvinceId used for filter =",
+      resolvedProvinceId
+    );
+
+    // Filter by province if we have one
+    if (resolvedProvinceId) {
+      query.$or = [
+        { province: resolvedProvinceId },
+        { provinces: resolvedProvinceId },
+      ];
+    } else {
+      console.log(
+        "[GUIDES_DEBUG] No provinceId found for trip",
+        trip._id.toString()
+      );
+    }
 
     // Filter by language if specified
     if (filters.language) {
       query.languages = filters.language;
     }
 
+    console.log("[GUIDES_DEBUG] final guide filter =", JSON.stringify(query));
+
+    // DEBUG: Count total guides and guides in this province
+    const totalGuides = await guideRepository.countDocuments({});
+    console.log("[GUIDES_DEBUG] total guides in this DB =", totalGuides);
+
+    if (resolvedProvinceId) {
+      const totalInProvince = await guideRepository.countDocuments({
+        $or: [
+          { province: resolvedProvinceId },
+          { provinces: resolvedProvinceId },
+        ],
+      });
+      console.log(
+        "[GUIDES_DEBUG] total guides in this province =",
+        totalInProvince
+      );
+    }
+
     // Get all verified guides
     let guides = await guideRepository.findAll(query);
+    console.log("[GUIDES_DEBUG] guides found by query =", guides.length);
 
     // Filter by location if meeting point provided
     if (trip.meetingPoint && trip.meetingPoint.coordinates) {
       const maxDistance = filters.maxDistanceKm || 50; // 50km default radius
       guides = guides.filter((guide) => {
-        if (!guide.location || !guide.location.coordinates) return false;
+        if (!guide.location || !guide.location.coordinates) {
+          console.log(
+            `[GUIDES_DEBUG] Filtering out guide ${guide._id} - no location data`
+          );
+          return false;
+        }
 
         // Calculate distance (simplified - should use proper geo query)
         const [tripLng, tripLat] = trip.meetingPoint.coordinates;
@@ -297,8 +397,18 @@ class NewTripFlowService {
             Math.pow(tripLat - guideLat, 2) + Math.pow(tripLng - guideLng, 2)
           ) * 111; // Rough km conversion
 
-        return distance <= maxDistance;
+        if (distance > maxDistance) {
+          console.log(
+            `[GUIDES_DEBUG] Filtering out guide ${guide._id} - distance ${distance}km > ${maxDistance}km`
+          );
+          return false;
+        }
+        return true;
       });
+    } else {
+      console.log(
+        "[GUIDES_DEBUG] Trip has no meetingPoint coordinates, skipping location filter"
+      );
     }
 
     // Sort by rating (descending)
@@ -318,9 +428,11 @@ class NewTripFlowService {
 
     return {
       guides: paginatedGuides,
-      total: guides.length,
-      page,
-      pages: Math.ceil(guides.length / limit),
+      pagination: {
+        total: guides.length,
+        page,
+        pages: Math.ceil(guides.length / limit),
+      },
       trip: {
         id: trip._id,
         startAt: trip.startAt,
@@ -509,9 +621,9 @@ class NewTripFlowService {
       throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
     }
 
-    if (!guide.isVerified) {
-      throw new Error("Selected guide must be verified");
-    }
+    // if (!guide.isVerified) {
+    //   throw new Error("Selected guide must be verified");
+    // }
 
     // Update trip with selected guide
     const updatedTrip = await tripRepository.update(tripId, {
@@ -615,8 +727,11 @@ class NewTripFlowService {
       guideUserId,
       trip._id
     );
+    console.log(
+      `[CALL_DEBUG] Initiated call ${callSession._id} for trip ${tripId} (Tourist: ${touristId}, Guide: ${guideUserId})`
+    );
 
-    // Add call session to trip
+    // Add call session to trip and update status
     const callRecord = {
       callId: callSession._id,
       guideId: trip.selectedGuide,
@@ -626,6 +741,8 @@ class NewTripFlowService {
 
     await tripRepository.update(tripId, {
       $push: { callSessions: callRecord },
+      callId: callSession._id,
+      status: "in_call",
     });
 
     // Log audit
@@ -790,13 +907,26 @@ class NewTripFlowService {
     }
 
     // Verify guide is the selected guide
-    const selectedGuideId = trip.selectedGuide?._id
-      ? trip.selectedGuide._id.toString()
-      : trip.selectedGuide?.toString();
-    if (!trip.selectedGuide || selectedGuideId !== guideId.toString()) {
+    // Note: guideId is the user's ID, trip.selectedGuide.user is the Guide's user reference
+    const selectedGuideUserId = trip.selectedGuide?.user?._id
+      ? trip.selectedGuide.user._id.toString()
+      : trip.selectedGuide?.user?.toString();
+    if (
+      !trip.selectedGuide ||
+      !selectedGuideUserId ||
+      selectedGuideUserId !== guideId.toString()
+    ) {
       throw new Error(
         "You can only accept trips where you are the selected guide"
       );
+    }
+
+    // Check if trip is already confirmed (idempotent behavior)
+    if (trip.status === "confirmed") {
+      return {
+        message: "Trip is already confirmed",
+        trip: trip,
+      };
     }
 
     // Verify trip is in pending_confirmation status

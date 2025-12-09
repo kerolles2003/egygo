@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import guideRepository from '../repositories/guideRepository.js';
 import userRepository from '../repositories/userRepository.js';
 import cloudinaryService from './cloudinaryService.js';
@@ -334,8 +335,8 @@ class GuideService {
     });
 
     // Log audit
-    const action = status === DOCUMENT_STATUS.APPROVED 
-      ? AUDIT_ACTIONS.ADMIN_APPROVE_DOCUMENT 
+    const action = status === DOCUMENT_STATUS.APPROVED
+      ? AUDIT_ACTIONS.ADMIN_APPROVE_DOCUMENT
       : AUDIT_ACTIONS.ADMIN_REJECT_DOCUMENT;
 
     await logAudit({
@@ -372,7 +373,7 @@ class GuideService {
    * Register or update guide profile (idempotent for Task 2)
    */
   async registerOrUpdateProfile(userId, profileData) {
-    const { province, name, slug, languages, pricePerHour, bio, avatar, location } = profileData;
+    const { province, provinces, name, slug, languages, pricePerHour, bio, avatar, location } = profileData;
 
     // Validate user exists
     const user = await userRepository.findById(userId);
@@ -380,16 +381,40 @@ class GuideService {
       throw new Error(ERROR_MESSAGES.USER_NOT_FOUND);
     }
 
+    const guideName = name || user.name;
+
     const guideData = {
       user: userId,
-      name: name || user.name,
-      slug: slug || name.toLowerCase().replace(/\s+/g, '-'),
+      name: guideName,
+      slug: slug || (guideName ? guideName.toLowerCase().replace(/\s+/g, '-') : ''),
       languages: Array.isArray(languages) ? languages : [languages],
       pricePerHour: Number(pricePerHour),
       bio,
     };
 
-    if (province) guideData.province = province;
+    // Handle provinces
+    if (provinces && Array.isArray(provinces)) {
+      // Filter for valid ObjectIds only
+      guideData.provinces = provinces.filter(id =>
+        id && typeof id === 'string' && mongoose.Types.ObjectId.isValid(id)
+      );
+    }
+
+    // Handle legacy province field
+    if (province && typeof province === 'string' && province.length > 0) {
+      if (mongoose.Types.ObjectId.isValid(province)) {
+        guideData.province = province;
+        // Ensure it's in the array
+        if (!guideData.provinces) {
+          guideData.provinces = [province];
+        } else if (!guideData.provinces.includes(province)) {
+          guideData.provinces.push(province);
+        }
+      }
+    } else if (guideData.provinces && guideData.provinces.length > 0) {
+      // If no primary province but we have a list, use the first one
+      guideData.province = guideData.provinces[0];
+    }
     if (avatar) guideData.avatar = avatar;
     if (location && location.coordinates) {
       guideData.location = {
@@ -398,13 +423,18 @@ class GuideService {
       };
     }
 
-    const guide = await guideRepository.upsertByUserId(userId, guideData);
+    try {
+      const guide = await guideRepository.upsertByUserId(userId, guideData);
 
-    return {
-      success: true,
-      data: guide,
-      message: 'Guide profile saved successfully',
-    };
+      return {
+        success: true,
+        data: guide,
+        message: 'Guide profile saved successfully',
+      };
+    } catch (error) {
+      console.error('Error in registerOrUpdateProfile:', error);
+      throw error;
+    }
   }
 
   /**
@@ -413,7 +443,7 @@ class GuideService {
   async listGuidesByProvince(provinceSlug, filters = {}) {
     // Import province repository to get province by slug
     const { default: provinceRepository } = await import('../repositories/provinceRepository.js');
-    
+
     const province = await provinceRepository.findBySlug(provinceSlug);
     if (!province) {
       throw new Error('Province not found');
@@ -455,13 +485,13 @@ class GuideService {
         queryFilters,
         options
       );
-      
+
       total = guides.length; // Approximation for geo queries
     } else {
       guides = await guideRepository.findByProvince(province._id, queryFilters, options);
-      total = await guideRepository.countDocuments({ 
+      total = await guideRepository.countDocuments({
         province: province._id,
-        ...queryFilters 
+        ...queryFilters
       });
     }
 
@@ -484,7 +514,7 @@ class GuideService {
    */
   async getGuideDetails(identifier) {
     let guide;
-    
+
     // Try to find by ID first, then by slug
     if (identifier.match(/^[0-9a-fA-F]{24}$/)) {
       guide = await guideRepository.findById(identifier);

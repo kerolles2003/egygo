@@ -35,11 +35,24 @@ class CallRepository {
   async findActiveByUser(userId) {
     return await CallSession.find({
       $or: [{ touristUser: userId }, { guideUser: userId }],
-      status: { $in: ['initiated', 'active'] },
+      status: { $in: ['ringing', 'ongoing'] },
     })
-      .populate('touristUser', 'name email')
-      .populate('guideUser', 'name email')
+      .populate('touristUser', 'name email avatar')
+      .populate('guideUser', 'name email avatar')
       .populate('tripId')
+      .sort({ startedAt: -1 });
+  }
+
+  /**
+   * Find incoming calls for guide
+   */
+  async findIncomingCalls(guideId) {
+    return await CallSession.find({
+      guideUser: guideId,
+      status: 'ringing'
+    })
+      .populate('touristUser', 'name email avatar')
+      .populate('tripId', 'meetingAddress startAt status')
       .sort({ startedAt: -1 });
   }
 

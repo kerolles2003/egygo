@@ -7,6 +7,7 @@ import { HTTP_STATUS, ERROR_MESSAGES } from '../utils/constants.js';
 export const requireRole = (allowedRoles) => {
   return (req, res, next) => {
     if (!req.user || !req.userRole) {
+      console.log('Role check failed: No user or role attached to request');
       return res.status(HTTP_STATUS.UNAUTHORIZED).json({
         success: false,
         message: ERROR_MESSAGES.UNAUTHORIZED,
@@ -14,6 +15,7 @@ export const requireRole = (allowedRoles) => {
     }
 
     if (!allowedRoles.includes(req.userRole)) {
+      console.log(`Role check failed: User role '${req.userRole}' not in allowed roles: ${allowedRoles.join(', ')}`);
       return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
         message: ERROR_MESSAGES.FORBIDDEN,

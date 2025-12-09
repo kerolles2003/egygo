@@ -1,13 +1,29 @@
-import guideService from '../services/guideService.js';
-import tripService from '../services/tripService.js';
-import guideRepository from '../repositories/guideRepository.js';
-import { HTTP_STATUS } from '../utils/constants.js';
-import { asyncHandler } from '../middlewares/errorHandler.js';
-import { getIpAddress, getUserAgent } from '../utils/auditLogger.js';
+import guideService from "../services/guideService.js";
+import tripService from "../services/tripService.js";
+import guideRepository from "../repositories/guideRepository.js";
+import { HTTP_STATUS } from "../utils/constants.js";
+import { asyncHandler } from "../middlewares/errorHandler.js";
+import { getIpAddress, getUserAgent } from "../utils/auditLogger.js";
+
+import callService from "../services/callService.js";
 
 /**
  * Guide Controller - Handle guide-specific requests
  */
+
+/**
+ * Get incoming calls for guide
+ * GET /api/guide/calls/incoming
+ */
+export const getIncomingCalls = asyncHandler(async (req, res) => {
+  const guideUserId = req.userId;
+  const calls = await callService.getIncomingCallsForGuide(guideUserId);
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    data: calls,
+  });
+});
 
 /**
  * Apply as guide (with document uploads)
@@ -43,7 +59,7 @@ export const uploadDocument = asyncHandler(async (req, res) => {
   if (!req.file) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
-      message: 'Document file is required',
+      message: "Document file is required",
     });
   }
 
@@ -92,7 +108,7 @@ export const getProfile = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
@@ -112,7 +128,7 @@ export const getDocuments = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
@@ -155,7 +171,7 @@ export const getTrips = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
@@ -188,17 +204,33 @@ export const getTrip = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
-  // Verify guide owns this trip
-  if (trip.guide._id.toString() !== guide._id.toString()) {
+  // Verify guide owns this trip (check both guide and selectedGuide for new flow compatibility)
+  const tripGuideId = trip.guide?._id?.toString();
+  const tripSelectedGuideId = trip.selectedGuide?._id?.toString();
+  const guideIdStr = guide._id.toString();
+
+  console.log("[GUIDE_AUTH_DEBUG] Authorization check:", {
+    guideIdStr,
+    tripGuideId,
+    tripSelectedGuideId,
+    hasGuide: !!trip.guide,
+    hasSelectedGuide: !!trip.selectedGuide,
+    tripStatus: trip.status,
+  });
+
+  if (tripGuideId !== guideIdStr && tripSelectedGuideId !== guideIdStr) {
+    console.log("[GUIDE_AUTH_DEBUG] Access denied - guide ID mismatch");
     return res.status(HTTP_STATUS.FORBIDDEN).json({
       success: false,
-      message: 'Access denied',
+      message: "Access denied",
     });
   }
+
+  console.log("[GUIDE_AUTH_DEBUG] Access granted");
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -219,12 +251,17 @@ export const acceptTrip = asyncHandler(async (req, res, next) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
   try {
-    const result = await tripService.acceptTrip(guide._id, req.params.id, ipAddress, userAgent);
+    const result = await tripService.acceptTrip(
+      guide._id,
+      req.params.id,
+      ipAddress,
+      userAgent
+    );
 
     res.status(HTTP_STATUS.OK).json(result);
   } catch (error) {
@@ -248,7 +285,7 @@ export const acceptTrip = asyncHandler(async (req, res, next) => {
         message: error.message,
       });
     }
-    
+
     // Pass other errors to error handler
     next(error);
   }
@@ -267,11 +304,16 @@ export const rejectTrip = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
-  const result = await tripService.rejectTrip(guide._id, req.params.id, ipAddress, userAgent);
+  const result = await tripService.rejectTrip(
+    guide._id,
+    req.params.id,
+    ipAddress,
+    userAgent
+  );
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -292,11 +334,16 @@ export const completeTrip = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
-  const result = await tripService.completeTrip(guide._id, req.params.id, ipAddress, userAgent);
+  const result = await tripService.completeTrip(
+    guide._id,
+    req.params.id,
+    ipAddress,
+    userAgent
+  );
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -318,7 +365,7 @@ export const cancelTrip = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
@@ -326,7 +373,7 @@ export const cancelTrip = asyncHandler(async (req, res) => {
     guide._id,
     req.params.id,
     reason,
-    'guide',
+    "guide",
     ipAddress,
     userAgent
   );
@@ -349,7 +396,7 @@ export const proposeChange = asyncHandler(async (req, res, next) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 
@@ -401,7 +448,7 @@ export const listGuidesByProvince = asyncHandler(async (req, res) => {
     limit: req.query.limit || 20,
     near: req.query.near, // format: "lat,lng"
     radius: req.query.radius, // in meters
-    sort: req.query.sort || 'rating',
+    sort: req.query.sort || "rating",
   };
 
   const result = await guideService.listGuidesByProvince(slug, filters);
@@ -422,7 +469,10 @@ export const getGuideDetails = asyncHandler(async (req, res) => {
  * POST /api/guides/me/profile
  */
 export const createOrUpdateProfile = asyncHandler(async (req, res) => {
-  const result = await guideService.registerOrUpdateProfile(req.userId, req.body);
+  const result = await guideService.registerOrUpdateProfile(
+    req.userId,
+    req.body
+  );
   res.status(HTTP_STATUS.OK).json(result);
 });
 
@@ -434,14 +484,14 @@ export const uploadGuideDocument = asyncHandler(async (req, res) => {
   if (!req.file) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
-      message: 'File is required',
+      message: "File is required",
     });
   }
 
   const fileMeta = {
     url: req.file.path, // Cloudinary URL after upload
     publicId: req.file.filename, // Cloudinary public ID
-    type: req.body.type || 'other',
+    type: req.body.type || "other",
   };
 
   const result = await guideService.uploadGuideDocument(
@@ -463,7 +513,7 @@ export const getOwnProfile = asyncHandler(async (req, res) => {
   if (!guide) {
     return res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
-      message: 'Guide profile not found',
+      message: "Guide profile not found",
     });
   }
 

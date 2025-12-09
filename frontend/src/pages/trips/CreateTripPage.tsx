@@ -1,36 +1,52 @@
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useCreateTrip } from '../../hooks/queries/useTouristQueries';
+import { useProvinces } from '../../hooks/queries/usePlaceQueries';
 import type { CreateTripRequest } from '../../types';
 import { parseServerValidationErrors } from '../../utils/errorUtils';
 import { Calendar, Clock, MapPin, FileText, AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 
+// Form interface extends request but uses durationHours for UI
+interface CreateTripForm extends Omit<CreateTripRequest, 'totalDurationMinutes'> {
+    durationHours: number;
+    provinceId?: string;
+}
+
 export const CreateTripPage = () => {
-    const { register, handleSubmit, setError, formState: { errors } } = useForm<CreateTripRequest>();
+    const { register, handleSubmit, setError, formState: { errors } } = useForm<CreateTripForm>();
     const createTrip = useCreateTrip();
     const navigate = useNavigate();
+    const location = useLocation();
+    const { data: provincesData } = useProvinces();
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const onSubmit = async (data: CreateTripRequest) => {
+    const createdFromPlaceId = location.state?.placeId;
+
+    const onSubmit = async (data: CreateTripForm) => {
         setErrorMsg(null);
         try {
-            // Ensure data is formatted correctly for the API
-            // Ensure data is formatted correctly for the API
-            // Ensure data is formatted correctly for the API
             const payload: CreateTripRequest = {
                 startAt: new Date(data.startAt).toISOString(),
                 meetingAddress: data.meetingAddress,
                 meetingPoint: {
                     type: 'Point',
-                    coordinates: [31.2357, 30.0444] // Longitude, Latitude for Cairo (GeoJSON format)
+                    coordinates: [31.2357, 30.0444] // Default to Cairo center if no map picker yet
                 },
                 totalDurationMinutes: Number(data.durationHours) * 60,
-                notes: data.notes
+                notes: data.notes,
+                provinceId: data.provinceId,
+                createdFromPlaceId: createdFromPlaceId
             };
 
-            await createTrip.mutateAsync(payload);
-            navigate('/trips');
+            const response = await createTrip.mutateAsync(payload);
+
+            // Navigate to guide selection page
+            if (response.trip && response.trip._id) {
+                navigate(`/trips/${response.trip._id}/guides`);
+            } else {
+                navigate('/trips');
+            }
         } catch (error: any) {
             console.error('Failed to create trip:', error);
 
@@ -41,7 +57,9 @@ export const CreateTripPage = () => {
 
             validationErrors.forEach(err => {
                 if (err.field) {
-                    setError(err.field as any, {
+                    // Map backend fields to form fields if necessary
+                    const fieldName = err.field === 'totalDurationMinutes' ? 'durationHours' : err.field;
+                    setError(fieldName as any, {
                         type: 'server',
                         message: err.message
                     });
@@ -108,10 +126,31 @@ export const CreateTripPage = () => {
                             </div>
                         </div>
 
+                        {!createdFromPlaceId && (
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2 flex items-center">
+                                    <MapPin className="w-4 h-4 mr-2 text-amber-500" />
+                                    Select Province
+                                </label>
+                                <select
+                                    {...register('provinceId', { required: 'Province is required' })}
+                                    className="block w-full rounded-lg border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 py-3 px-4 border transition-colors"
+                                >
+                                    <option value="">-- Select a Province --</option>
+                                    {provincesData?.data?.map((province: any) => (
+                                        <option key={province._id} value={province._id}>
+                                            {province.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.provinceId && <p className="mt-1 text-sm text-red-600">{errors.provinceId.message}</p>}
+                            </div>
+                        )}
+
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-2 flex items-center">
                                 <MapPin className="w-4 h-4 mr-2 text-amber-500" />
-                                Meeting Point Address
+                                <span className="flex-1">Meeting Point Address</span>
                             </label>
                             <input
                                 type="text"
@@ -150,7 +189,7 @@ export const CreateTripPage = () => {
                                         Creating Trip...
                                     </span>
                                 ) : (
-                                    'Create Trip Request'
+                                    'Find Guides'
                                 )}
                             </button>
                         </div>

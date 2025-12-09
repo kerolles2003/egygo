@@ -30,8 +30,8 @@ const callSessionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['initiated', 'active', 'ended'],
-      default: 'initiated',
+      enum: ['ringing', 'ongoing', 'ended', 'cancelled'],
+      default: 'ringing',
       index: true,
     },
     startedAt: {

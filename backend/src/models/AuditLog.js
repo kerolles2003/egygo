@@ -23,6 +23,10 @@ const auditLogSchema = new mongoose.Schema(
         'login',
         'logout',
         'password_change',
+        'create_trip',
+        'select_guide_for_trip',
+        'initiate_trip_call',
+        'end_trip_call',
       ],
     },
     resourceType: {

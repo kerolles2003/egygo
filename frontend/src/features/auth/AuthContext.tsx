@@ -39,6 +39,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
+        localStorage.removeItem('role'); // Ensure role is cleared
         setUser(null);
         // Optional: Call logout endpoint
         apiClient.post('/auth/logout').catch(console.error);

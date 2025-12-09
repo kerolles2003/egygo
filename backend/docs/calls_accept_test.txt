@@ -1,0 +1,74 @@
+# Trip Acceptance Test Guide
+
+This guide explains how to test the patched "Accept Trip" flow.
+
+## Prerequisites
+
+- Backend running on `http://localhost:5000`
+- A valid Guide Token (login as a guide to get this)
+- A Trip ID that is in `pending` or `pending_confirmation` status and assigned to that guide.
+
+## Test Steps
+
+### 1. Get a Guide Token
+
+Login as a guide:
+
+```bash
+curl -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "guide@example.com", "password": "password123"}'
+```
+
+Copy the `token` from the response.
+
+### 2. Create a Trip (if needed)
+
+You can create a trip using the Tourist flow, or manually via DB if you have access.
+Ensure the trip has `guide` or `selectedGuide` set to the Guide's ID.
+
+### 3. Accept the Trip
+
+Replace `<GUIDE_TOKEN>` and `<TRIP_ID>` below:
+
+```bash
+curl -X PUT "http://localhost:5000/api/guide/trips/<TRIP_ID>/accept" \
+  -H "Authorization: Bearer <GUIDE_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+### 4. Verify Response
+
+**Success (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Trip accepted successfully",
+  "trip": {
+    "_id": "<TRIP_ID>",
+    "status": "confirmed",
+    "guide": { ... },
+    "selectedGuide": "<GUIDE_ID>",
+    ...
+  }
+}
+```
+
+**Error Cases:**
+
+- **404 Not Found:** Trip ID does not exist.
+- **422 Unprocessable Entity:** No guide selected for the trip.
+- **403 Forbidden:** The logged-in guide is not the one selected for the trip.
+- **409 Conflict:** The guide has a conflicting trip at that time, or the trip status has already changed.
+
+## Debugging
+
+Check the backend console logs for lines starting with `[CALL_DEBUG]`.
+These logs will show:
+- The `guideId` and `tripId` being processed.
+- The loaded trip object (IDs).
+- The resolved target guide ID.
+- The update payload.
+- The final result.

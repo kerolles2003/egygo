@@ -49,7 +49,7 @@ class CallService {
       guideUser: guideUserId,
       touristUid,
       guideUid,
-      status: "initiated",
+      status: "ringing",
       maxDurationSeconds: CALL_MAX_DURATION_SECONDS,
       tripId: tripId || undefined,
     };
@@ -158,8 +158,8 @@ class CallService {
     const token = buildRtcToken(session.channelName, uid, expirySeconds);
 
     // Update session to active if first join
-    if (session.status === "initiated") {
-      await callRepository.updateCallSession(callId, { status: "active" });
+    if (session.status === "ringing") {
+      await callRepository.updateCallSession(callId, { status: "ongoing" });
     }
 
     return {
@@ -218,8 +218,8 @@ class CallService {
     const token = buildRtcToken(session.channelName, uid, expirySeconds);
 
     // Update session to active if first token request
-    if (session.status === "initiated") {
-      await callRepository.updateCallSession(callId, { status: "active" });
+    if (session.status === "ringing") {
+      await callRepository.updateCallSession(callId, { status: "ongoing" });
     }
 
     // Calculate expiry timestamp
@@ -335,6 +335,18 @@ class CallService {
     }
 
     return session;
+  }
+
+  /**
+   * Get incoming calls for a guide
+   * @param {String} guideId - Guide User ID
+   * @returns {Promise<Array>} List of incoming calls
+   */
+  async getIncomingCallsForGuide(guideId) {
+    console.log(`[CALL_DEBUG] Fetching incoming calls for guide ${guideId}`);
+    const calls = await callRepository.findIncomingCalls(guideId);
+    console.log(`[CALL_DEBUG] Found ${calls.length} incoming calls for guide ${guideId}`);
+    return calls;
   }
 }
 

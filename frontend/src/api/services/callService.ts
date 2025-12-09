@@ -1,11 +1,8 @@
 import { apiClient } from '../client';
-import type { ApiResponse } from '../../types';
+import type { ApiResponse, EndCallResponse } from '../../types';
 
 export const callService = {
-    initiateCall: async (tripId: string) => {
-        const response = await apiClient.post<ApiResponse<any>>(`/trips/${tripId}/calls/initiate`);
-        return response.data;
-    },
+    // Initiate is now in tripService as it is trip-centric
 
     joinCall: async (callId: string) => {
         const response = await apiClient.get<ApiResponse<any>>(`/calls/${callId}/join`);
@@ -17,8 +14,9 @@ export const callService = {
         return response.data;
     },
 
-    endCall: async (callId: string, data?: { endReason: string; summary?: string; negotiatedPrice?: number; agreedToTerms?: boolean }) => {
-        const response = await apiClient.post<ApiResponse<void>>(`/calls/${callId}/end`, data);
+    // Step 5: End Call (with negotiation)
+    endCall: async (callId: string, data: { endReason: string; summary?: string; negotiatedPrice?: number; agreedToTerms?: boolean }) => {
+        const response = await apiClient.post<EndCallResponse>(`/calls/${callId}/end`, data);
         return response.data;
     },
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { touristService } from '../../api/services/touristService';
-import { callService } from '../../api/services/callService';
+import { tripService } from '../../api/services/tripService';
+
 
 export const useTouristProfile = () => {
     return useQuery({
@@ -36,32 +37,33 @@ export const useTouristGuides = (params?: any) => {
 export const useCreateTrip = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: touristService.createTrip,
+        mutationFn: tripService.createTrip,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['tourist', 'trips'] });
         },
     });
 };
 
-export const useTouristTrips = () => {
+export const useTouristTrips = (options?: { enabled?: boolean }) => {
     return useQuery({
         queryKey: ['tourist', 'trips'],
         queryFn: touristService.getTrips,
+        enabled: options?.enabled ?? true,
     });
 };
 
-export const useTouristTrip = (id: string) => {
+export const useTouristTrip = (id: string, options?: { enabled?: boolean }) => {
     return useQuery({
         queryKey: ['tourist', 'trips', id],
         queryFn: () => touristService.getTrip(id),
-        enabled: !!id,
+        enabled: !!id && (options?.enabled ?? true),
     });
 };
 
 export const useTripGuides = (tripId: string, params?: any) => {
     return useQuery({
         queryKey: ['tourist', 'trips', tripId, 'guides', params],
-        queryFn: () => touristService.getTripGuides(tripId, params),
+        queryFn: () => tripService.getTripGuides(tripId, params),
         enabled: !!tripId,
     });
 };
@@ -70,7 +72,7 @@ export const useSelectGuide = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: ({ tripId, guideId }: { tripId: string; guideId: string }) =>
-            touristService.selectGuide(tripId, guideId),
+            tripService.selectGuide(tripId, guideId),
         onSuccess: (_, { tripId }) => {
             queryClient.invalidateQueries({ queryKey: ['tourist', 'trips', tripId] });
         },
@@ -107,6 +109,6 @@ export const useConvertCallToTrip = () => {
 
 export const useInitiateCall = () => {
     return useMutation({
-        mutationFn: (tripId: string) => callService.initiateCall(tripId),
+        mutationFn: (tripId: string) => tripService.initiateCall(tripId),
     });
 };

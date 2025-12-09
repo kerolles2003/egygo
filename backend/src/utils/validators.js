@@ -82,6 +82,8 @@ export const validateGuideProfile = (data) => {
     pricePerHour: Joi.number().min(0).optional(),
     bio: Joi.string().max(1000).optional(),
     isLicensed: Joi.boolean().optional(),
+    province: Joi.string().optional(),
+    provinces: Joi.array().items(Joi.string()).optional(),
     availability: Joi.array().items(
       Joi.object({
         dayOfWeek: Joi.number().min(0).max(6).required(),
@@ -148,6 +150,7 @@ export const validateNewTripCreation = (data) => {
       .optional(),
     notes: Joi.string().max(1000).optional(),
     createdFromPlaceId: Joi.string().optional(),
+    provinceId: Joi.string().optional(),
     guideId: Joi.string().optional(),
     negotiatedPrice: Joi.number().min(0).optional(),
     callId: Joi.string().optional(),

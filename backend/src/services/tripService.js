@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import tripRepository from '../repositories/tripRepository.js';
 import guideRepository from '../repositories/guideRepository.js';
 import userRepository from '../repositories/userRepository.js';
@@ -73,7 +74,7 @@ class TripService {
 
     // Calculate travel time between places
     let travelEstimateMinutes = 0;
-    
+
     if (places.length > 1) {
       for (let i = 0; i < places.length - 1; i++) {
         const place1 = places[i];
@@ -98,10 +99,10 @@ class TripService {
 
         // Convert to travel time in minutes
         const travelTimeMinutes = (distanceKm / AVERAGE_SPEED_KMH) * 60;
-        
+
         // Add minimum buffer per leg (at least 5 minutes per transition)
         const legBuffer = Math.max(5, travelTimeMinutes * 0.1);
-        
+
         travelEstimateMinutes += travelTimeMinutes + legBuffer;
       }
     }
@@ -144,14 +145,14 @@ class TripService {
    * @param {String} params.createdFromPlaceId - Source place ID if created from place details
    * @returns {Promise<Object>} Created trip
    */
-  async createTrip({ 
-    touristId, 
+  async createTrip({
+    touristId,
     guideId,
     negotiatedPrice,
-    startAt, 
+    startAt,
     itinerary = [],
     totalDurationMinutes,
-    meetingPoint, 
+    meetingPoint,
     meetingAddress,
     callId,
     agreedByBoth,
@@ -159,7 +160,7 @@ class TripService {
     createdFromPlaceId
   }) {
     // === VALIDATION PHASE ===
-    
+
     // 1. Validate required fields
     if (!guideId) {
       const error = new Error('Guide is required - trips cannot be created without a guide assignment');
@@ -289,7 +290,7 @@ class TripService {
       // Get time estimates
       estimates = await this.estimatePreview({ itinerary, startAt });
       calculatedEndAt = estimates.endAt;
-      
+
       // Use provided totalDurationMinutes if given, otherwise use estimate
       if (!totalDurationMinutes) {
         totalDurationMinutes = estimates.totalMinutes;
@@ -362,13 +363,13 @@ class TripService {
     }
 
     // Format itinerary for database
-    const formattedItinerary = itinerary && itinerary.length > 0 
+    const formattedItinerary = itinerary && itinerary.length > 0
       ? itinerary.map(item => ({
-          place: item.placeId,
-          visitDurationMinutes: item.visitDurationMinutes,
-          notes: item.notes || undefined,
-          ticketRequired: item.ticketRequired || false,
-        }))
+        place: item.placeId,
+        visitDurationMinutes: item.visitDurationMinutes,
+        notes: item.notes || undefined,
+        ticketRequired: item.ticketRequired || false,
+      }))
       : [];
 
     // Determine agreement source
@@ -412,9 +413,9 @@ class TripService {
       action: AUDIT_ACTIONS.CREATE_TRIP || 'create_trip',
       resourceType: 'trip',
       resourceId: trip._id,
-      details: { 
-        guideId, 
-        negotiatedPrice, 
+      details: {
+        guideId,
+        negotiatedPrice,
         agreementSource,
         callId: callId || null,
       },
@@ -632,91 +633,153 @@ class TripService {
    * @returns {Promise<Object>} { success, trip, message }
    */
   async acceptTrip(guideId, tripId, ipAddress, userAgent) {
-    const trip = await tripRepository.findById(tripId);
-    if (!trip) {
-      const error = new Error(ERROR_MESSAGES.TRIP_NOT_FOUND || 'Trip not found');
-      error.status = 404;
+    console.log(`[CALL_DEBUG] acceptTrip called. guideId: ${guideId}, tripId: ${tripId}`);
+
+    if (!mongoose.Types.ObjectId.isValid(tripId)) {
+      const error = new Error('Invalid tripId');
+      error.status = 400;
       throw error;
     }
 
-    // Verify guide owns this trip
-    if (!trip.guide || trip.guide._id.toString() !== guideId.toString()) {
-      const error = new Error(ERROR_MESSAGES.FORBIDDEN || 'You are not authorized to accept this trip');
-      error.status = 403;
-      throw error;
-    }
-
-    // Check availability for conflicts
-    const availability = await this.checkGuideAvailability(
-      guideId,
-      trip.startAt,
-      trip.endAt
-    );
-
-    if (!availability.available) {
-      const error = new Error('Guide has a conflicting trip');
-      error.status = 409;
-      error.conflictingTripId = availability.conflictingTrips[0]._id;
-      throw error;
-    }
-
-    // Atomic update: only update if status is still 'pending'
-    // This prevents race conditions where two guides try to accept simultaneously
-    const Trip = (await import('../models/Trip.js')).default;
-    const updatedTrip = await Trip.findOneAndUpdate(
-      { 
-        _id: tripId, 
-        status: 'pending' // Ensure status hasn't changed
-      },
-      { 
-        $set: { 
-          status: 'confirmed',
-          confirmedAt: new Date()
-        } 
-      },
-      { 
-        new: true,
-        runValidators: true
+    try {
+      // 1. Load Trip
+      const trip = await tripRepository.findById(tripId);
+      if (!trip) {
+        console.log(`[CALL_DEBUG] Trip not found: ${tripId}`);
+        const error = new Error(ERROR_MESSAGES.TRIP_NOT_FOUND || 'Trip not found');
+        error.status = 404;
+        throw error;
       }
-    )
-    .populate('tourist', 'name email phone avatar')
-    .populate({
-      path: 'guide',
-      populate: { path: 'user', select: 'name email phone avatar' },
-    })
-    .populate('itinerary.place', 'name location ticketPrice');
 
-    // If null, another process already updated the status
-    if (!updatedTrip) {
-      const error = new Error('Trip status has changed. It may have already been accepted or cancelled.');
-      error.status = 409;
+      console.log(`[CALL_DEBUG] Trip loaded: ${trip._id}`);
+      console.log(`[CALL_DEBUG] trip.selectedGuide:`, trip.selectedGuide);
+      console.log(`[CALL_DEBUG] trip.guide:`, trip.guide);
+
+      // 2. Resolve Target Guide ID
+      let resolvedGuideId = null;
+
+      // Handle selectedGuide (could be ObjectId, object with _id, or string)
+      if (trip.selectedGuide) {
+        if (trip.selectedGuide._id) {
+          resolvedGuideId = trip.selectedGuide._id.toString();
+        } else {
+          resolvedGuideId = trip.selectedGuide.toString();
+        }
+      }
+      // Fallback to guide field
+      else if (trip.guide) {
+        if (trip.guide._id) {
+          resolvedGuideId = trip.guide._id.toString();
+        } else {
+          resolvedGuideId = trip.guide.toString();
+        }
+      }
+
+      console.log(`[CALL_DEBUG] Resolved target guide ID: ${resolvedGuideId}`);
+
+      if (!resolvedGuideId) {
+        console.log(`[CALL_DEBUG] No guide selected for this trip`);
+        const error = new Error('No guide selected for this trip');
+        error.status = 422;
+        throw error;
+      }
+
+      // 3. Verify Authorization
+      // The guideId passed to this method comes from the authenticated user's guide profile
+      if (resolvedGuideId !== guideId.toString()) {
+        console.log(`[CALL_DEBUG] Authorization failed. Requesting guide: ${guideId}, Target guide: ${resolvedGuideId}`);
+        const error = new Error(ERROR_MESSAGES.FORBIDDEN || 'You are not authorized to accept this trip');
+        error.status = 403;
+        throw error;
+      }
+
+      // 4. Check Availability
+      const startAtDate = new Date(trip.startAt);
+      // Default to 4 hours if endAt is missing
+      const tripEndAt = trip.endAt ? new Date(trip.endAt) : new Date(startAtDate.getTime() + 4 * 60 * 60 * 1000);
+
+      const availability = await this.checkGuideAvailability(
+        guideId,
+        startAtDate,
+        tripEndAt
+      );
+
+      if (!availability.available) {
+        console.log(`[CALL_DEBUG] Guide has conflicting trip: ${availability.conflictingTrips[0]._id}`);
+        const error = new Error('Guide has a conflicting trip');
+        error.status = 409;
+        error.conflictingTripId = availability.conflictingTrips[0]._id;
+        throw error;
+      }
+
+      // 5. Atomic Update
+      const updatePayload = {
+        status: 'confirmed',
+        confirmedAt: new Date(),
+        guide: resolvedGuideId, // Ensure guide is assigned
+        selectedGuide: resolvedGuideId
+      };
+
+      console.log('[CALL_DEBUG] Updating trip with payload:', updatePayload);
+
+      const Trip = (await import('../models/Trip.js')).default;
+      const updatedTrip = await Trip.findOneAndUpdate(
+        {
+          _id: tripId,
+          // We allow accepting if it's pending OR pending_confirmation (new flow)
+          status: { $in: ['pending', 'pending_confirmation'] }
+        },
+        { $set: updatePayload },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+        .populate('tourist', 'name email phone avatar')
+        .populate({
+          path: 'guide',
+          populate: { path: 'user', select: 'name email phone avatar' },
+        })
+        .populate('itinerary.place', 'name location ticketPrice');
+
+      if (!updatedTrip) {
+        console.log(`[CALL_DEBUG] Update failed. Trip status might have changed.`);
+        const error = new Error('Trip status has changed. It may have already been accepted or cancelled.');
+        error.status = 409;
+        throw error;
+      }
+
+      console.log(`[CALL_DEBUG] Trip accepted successfully: ${updatedTrip._id}, status: ${updatedTrip.status}`);
+
+      // 6. Audit Log
+      const guide = await guideRepository.findById(guideId);
+      const guideUserId = guide?.user?._id || guide?.user;
+
+      if (guideUserId) {
+        await logAudit({
+          userId: guideUserId,
+          action: AUDIT_ACTIONS.ACCEPT_TRIP,
+          resourceType: 'trip',
+          resourceId: tripId,
+          ipAddress,
+          userAgent,
+        });
+      }
+
+      // 7. Notification
+      notificationService.notifyTouristTripAccepted(tripId).catch(err => {
+        console.error('[CALL_DEBUG] Failed to send notification:', err);
+      });
+
+      return {
+        success: true,
+        message: 'Trip accepted successfully',
+        trip: updatedTrip,
+      };
+    } catch (error) {
+      console.error('[CALL_DEBUG] acceptTrip error:', error);
       throw error;
     }
-
-    // Get guide user ID for audit log
-    const guide = await guideRepository.findById(guideId);
-    const guideUserId = guide.user._id || guide.user;
-
-    // Log audit
-    await logAudit({
-      userId: guideUserId,
-      action: AUDIT_ACTIONS.ACCEPT_TRIP,
-      resourceType: 'trip',
-      resourceId: tripId,
-      ipAddress,
-      userAgent,
-    });
-
-    // Notify tourist asynchronously (non-blocking)
-    notificationService.notifyTouristTripAccepted(tripId).catch(err => {
-      console.error('Failed to send trip acceptance notification:', err);
-    });
-
-    return {
-      success: true,
-      message: 'Trip accepted successfully',
-      trip: updatedTrip,
-    };
   }
 
   /**

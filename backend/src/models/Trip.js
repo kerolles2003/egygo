@@ -11,7 +11,7 @@ const itineraryItemSchema = new mongoose.Schema(
     place: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Attraction',
-      required: true,
+      required: false, // Changed from true to false to support province-based trips
     },
     visitDurationMinutes: {
       type: Number,
@@ -161,6 +161,11 @@ const tripSchema = new mongoose.Schema(
     meetingAddress: {
       type: String,
       trim: true,
+    },
+    provinceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Province',
+      index: true,
     },
     price: {
       type: Number,

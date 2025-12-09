@@ -34,7 +34,7 @@ class AuthService {
 
     // Generate and send OTP (non-blocking - allow registration even if email fails)
     const otp = await otpService.generateAndStoreOTP(email);
-    
+
     // Send email asynchronously without blocking registration
     emailService.sendOTP(email, otp).catch(err => {
       console.error('Failed to send OTP email (non-blocking):', err.message);
@@ -85,7 +85,7 @@ class AuthService {
 
     // Generate and send new OTP
     const otp = await otpService.resendOTP(email);
-    
+
     // Send email asynchronously without blocking
     emailService.sendOTP(email, otp).catch(err => {
       console.error('Failed to send OTP email (non-blocking):', err.message);
@@ -103,46 +103,51 @@ class AuthService {
    * Login user
    */
   async login(email, password, ipAddress, userAgent) {
-    // Find user
-    const user = await userRepository.findByEmail(email);
-    if (!user) {
-      throw new Error(ERROR_MESSAGES.INVALID_CREDENTIALS);
+    try {
+      // Find user
+      const user = await userRepository.findByEmail(email);
+      if (!user) {
+        throw new Error(ERROR_MESSAGES.INVALID_CREDENTIALS);
+      }
+
+      // Check if email is verified
+      if (!user.isEmailVerified) {
+        throw new Error(ERROR_MESSAGES.EMAIL_NOT_VERIFIED);
+      }
+
+      // Verify password
+      const isPasswordValid = await user.comparePassword(password);
+      if (!isPasswordValid) {
+        throw new Error(ERROR_MESSAGES.INVALID_CREDENTIALS);
+      }
+
+      // Generate tokens
+      const accessToken = tokenService.generateAccessToken(user._id, user.role);
+      const refreshToken = await tokenService.generateRefreshToken(user._id, userAgent, ipAddress);
+
+      // Update last login
+      await userRepository.updateLastLogin(user._id);
+
+      // Log audit
+      await logAudit({
+        userId: user._id,
+        action: AUDIT_ACTIONS.LOGIN,
+        resourceType: 'user',
+        resourceId: user._id,
+        ipAddress,
+        userAgent,
+      });
+
+      return {
+        message: SUCCESS_MESSAGES.LOGIN_SUCCESS,
+        user,
+        accessToken,
+        refreshToken,
+      };
+    } catch (error) {
+      console.error('[AuthService] Login error:', error);
+      throw error;
     }
-
-    // Check if email is verified
-    if (!user.isEmailVerified) {
-      throw new Error(ERROR_MESSAGES.EMAIL_NOT_VERIFIED);
-    }
-
-    // Verify password
-    const isPasswordValid = await user.comparePassword(password);
-    if (!isPasswordValid) {
-      throw new Error(ERROR_MESSAGES.INVALID_CREDENTIALS);
-    }
-
-    // Generate tokens
-    const accessToken = tokenService.generateAccessToken(user._id, user.role);
-    const refreshToken = await tokenService.generateRefreshToken(user._id, userAgent, ipAddress);
-
-    // Update last login
-    await userRepository.updateLastLogin(user._id);
-
-    // Log audit
-    await logAudit({
-      userId: user._id,
-      action: AUDIT_ACTIONS.LOGIN,
-      resourceType: 'user',
-      resourceId: user._id,
-      ipAddress,
-      userAgent,
-    });
-
-    return {
-      message: SUCCESS_MESSAGES.LOGIN_SUCCESS,
-      user,
-      accessToken,
-      refreshToken,
-    };
   }
 
   /**

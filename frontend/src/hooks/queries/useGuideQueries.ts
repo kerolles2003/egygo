@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { guideService } from '../../api/services/guideService';
+import { tripService } from '../../api/services/tripService';
 
 export const useGuideProfile = () => {
     return useQuery({
@@ -35,25 +36,26 @@ export const useUploadDocument = () => {
     });
 };
 
-export const useGuideTrips = () => {
+export const useGuideTrips = (params?: any, options?: { enabled?: boolean }) => {
     return useQuery({
-        queryKey: ['guide', 'trips'],
-        queryFn: guideService.getTrips,
+        queryKey: ['guide', 'trips', params],
+        queryFn: () => tripService.getGuideTrips(params),
+        enabled: options?.enabled ?? true,
     });
 };
 
-export const useGuideTrip = (id: string) => {
+export const useGuideTrip = (id: string, options?: { enabled?: boolean }) => {
     return useQuery({
         queryKey: ['guide', 'trips', id],
-        queryFn: () => guideService.getTrip(id),
-        enabled: !!id,
+        queryFn: () => tripService.getGuideTripById(id),
+        enabled: !!id && (options?.enabled ?? true),
     });
 };
 
 export const useAcceptTrip = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: guideService.acceptTrip,
+        mutationFn: tripService.acceptTrip,
         onSuccess: (_, id) => {
             queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
             queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
@@ -64,8 +66,9 @@ export const useAcceptTrip = () => {
 export const useRejectTrip = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: guideService.rejectTrip,
-        onSuccess: (_, id) => {
+        mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+            tripService.rejectTrip(id, reason),
+        onSuccess: (_, { id }) => {
             queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
             queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
         },
@@ -116,5 +119,20 @@ export const useUploadGuideDocumentById = () => {
         onSuccess: (_, { id }) => {
             queryClient.invalidateQueries({ queryKey: ['guides', 'public', id] });
         },
+    });
+};
+
+export const useIncomingCalls = (enabled: boolean = true) => {
+    return useQuery({
+        queryKey: ['guide', 'calls', 'incoming'],
+        queryFn: guideService.getIncomingCalls,
+        refetchInterval: 5000, // Poll every 5 seconds
+        enabled,
+    });
+};
+
+export const useGuideJoinCall = () => {
+    return useMutation({
+        mutationFn: guideService.joinCall,
     });
 };

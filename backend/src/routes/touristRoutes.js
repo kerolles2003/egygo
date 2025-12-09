@@ -124,6 +124,10 @@ const router = express.Router();
  *                   $ref: '#/components/schemas/Trip'
  */
 
+// Public routes (Guides)
+router.get('/guides', touristController.getGuides);
+router.get('/guides/:id', touristController.getGuide);
+
 router.use(authenticate);
 router.use(requireTourist);
 
@@ -225,73 +229,13 @@ router.get('/attractions/:id', touristController.getAttraction);
  *         description: Guide details
  */
 
-// Guides
-router.get('/guides', touristController.getGuides);
-router.get('/guides/:id', touristController.getGuide);
+// Guides (Moved to public section above)
+// router.get('/guides', touristController.getGuides);
+// router.get('/guides/:id', touristController.getGuide);
 
-/**
- * @swagger
- * /tourist/trips:
- *   post:
- *     summary: Create a new trip with multi-place itinerary
- *     tags: [Tourist]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - itinerary
- *               - startAt
- *             properties:
- *               itinerary:
- *                 type: array
- *                 items:
- *                   type: object
- *                   properties:
- *                     placeId:
- *                       type: string
- *                     visitDurationMinutes:
- *                       type: number
- *                     ticketRequired:
- *                       type: boolean
- *                     notes:
- *                       type: string
- *               startAt:
- *                 type: string
- *                 format: date-time
- *               guideId:
- *                 type: string
- *               meetingPoint:
- *                 type: object
- *                 properties:
- *                   coordinates:
- *                     type: array
- *                     items:
- *                       type: number
- *               meetingAddress:
- *                 type: string
- *               notes:
- *                 type: string
- *               createdFromPlaceId:
- *                 type: string
- *     responses:
- *       201:
- *         description: Trip created successfully
- *       400:
- *         description: Validation error
- *   get:
- *     summary: Get tourist's trips
- *     tags: [Tourist]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: List of trips
- */
+// NOTE: Trip creation moved to newTripFlowRoutes.js
+// POST /api/tourist/trips (NEW FLOW - create without guide)
+// router.post('/trips', validate(validateTripRequest), touristController.createTrip);
 
 /**
  * @swagger

@@ -1,5 +1,15 @@
 import { apiClient } from '../client';
-import type { ApiResponse, PaginatedResponse, Guide, Trip, Attraction, CreateTripRequest } from '../../types';
+import type {
+    ApiResponse,
+    PaginatedResponse,
+    Guide,
+    Trip,
+    Attraction,
+    CreateTripRequest,
+    CreateTripResponse,
+    GetGuidesResponse,
+    SelectGuideResponse
+} from '../../types';
 
 export const touristService = {
     getProfile: async () => {
@@ -35,17 +45,33 @@ export const touristService = {
     },
 
     getTripGuides: async (tripId: string, params?: any) => {
-        const response = await apiClient.get<PaginatedResponse<Guide>>(`/tourist/trips/${tripId}/guides`, { params });
+        // Strict Role Check on Frontend
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+            const user = JSON.parse(userStr);
+            if (user.role !== 'tourist' && user.role !== 'admin') {
+                throw {
+                    response: {
+                        status: 403,
+                        data: {
+                            message: 'Only tourists can search for guides.'
+                        }
+                    }
+                };
+            }
+        }
+
+        const response = await apiClient.get<GetGuidesResponse>(`/tourist/trips/${tripId}/guides`, { params });
         return response.data;
     },
 
     selectGuide: async (tripId: string, guideId: string) => {
-        const response = await apiClient.post<ApiResponse<Trip>>(`/tourist/trips/${tripId}/select-guide`, { guideId });
+        const response = await apiClient.post<SelectGuideResponse>(`/tourist/trips/${tripId}/select-guide`, { guideId });
         return response.data;
     },
 
     createTrip: async (data: CreateTripRequest) => {
-        const response = await apiClient.post<ApiResponse<Trip>>('/tourist/trips', data);
+        const response = await apiClient.post<CreateTripResponse>('/tourist/trips', data);
         return response.data;
     },
 

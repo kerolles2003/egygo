@@ -94,4 +94,14 @@ export const guideService = {
         });
         return response.data;
     },
+
+    getIncomingCalls: async () => {
+        const response = await apiClient.get<ApiResponse<any[]>>('/guide/calls/incoming');
+        return response.data;
+    },
+
+    joinCall: async (callId: string) => {
+        const response = await apiClient.get<ApiResponse<any>>(`/calls/${callId}/join`);
+        return response.data;
+    },
 };
