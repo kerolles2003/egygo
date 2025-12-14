@@ -1,4 +1,4 @@
-import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
+`import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { usePublicGuide } from '../hooks/queries/useGuideQueries';
 import { useSelectGuide } from '../hooks/queries/useTouristQueries';
 import { Star, MapPin, Globe, Award, Briefcase, ArrowLeft, CheckCircle, Map } from 'lucide-react';
