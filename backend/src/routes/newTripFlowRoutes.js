@@ -1,5 +1,6 @@
 import express from "express";
 import * as newTripFlowController from "../controllers/newTripFlowController.js";
+import * as paymentController from "../controllers/paymentController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 import { requireTourist, requireGuide } from "../middlewares/roleMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
@@ -325,6 +326,54 @@ router.put(
   authenticate,
   requireGuide,
   newTripFlowController.guideRejectTripNewFlow
+);
+
+/**
+ * @swagger
+ * /tourist/trips/{tripId}/create-checkout-session:
+ *   post:
+ *     summary: Create Stripe Checkout session for trip payment (NEW FLOW - Step 7)
+ *     description: Tourist creates a Stripe Checkout session to pay for the trip after guide accepts
+ *     tags: [Trip - New Flow, Payment]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Trip ID
+ *     responses:
+ *       200:
+ *         description: Checkout session created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 checkoutUrl:
+ *                   type: string
+ *                   description: Stripe Checkout URL to redirect user to
+ *                 sessionId:
+ *                   type: string
+ *                   description: Stripe session ID
+ *       400:
+ *         description: Invalid trip status or already paid
+ *       403:
+ *         description: Not authorized (not trip owner)
+ *       404:
+ *         description: Trip not found
+ */
+router.post(
+  "/tourist/trips/:tripId/create-checkout-session",
+  authenticate,
+  requireTourist,
+  paymentController.createCheckoutSessionForTrip
 );
 
 export default router;

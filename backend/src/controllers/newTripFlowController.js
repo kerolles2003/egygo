@@ -1,12 +1,12 @@
-import mongoose from 'mongoose';
-import newTripFlowService from '../services/newTripFlowService.js';
-import { HTTP_STATUS } from '../utils/constants.js';
-import { asyncHandler } from '../middlewares/errorHandler.js';
-import { getIpAddress, getUserAgent } from '../utils/auditLogger.js';
+import mongoose from "mongoose";
+import newTripFlowService from "../services/newTripFlowService.js";
+import { HTTP_STATUS } from "../utils/constants.js";
+import { asyncHandler } from "../middlewares/errorHandler.js";
+import { getIpAddress, getUserAgent } from "../utils/auditLogger.js";
 
 /**
  * NEW TRIP FLOW CONTROLLERS
- * 
+ *
  * Implements the redesigned trip creation flow controllers
  */
 
@@ -44,7 +44,8 @@ export const getTripGuides = asyncHandler(async (req, res) => {
     limit: req.query.limit,
   };
 
-  const { guides, pagination, trip } = await newTripFlowService.getTripCompatibleGuides(tripId, filters);
+  const { guides, pagination, trip } =
+    await newTripFlowService.getTripCompatibleGuides(tripId, filters);
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -88,27 +89,53 @@ export const initiateTripCall = asyncHandler(async (req, res) => {
   const ipAddress = getIpAddress(req);
   const userAgent = getUserAgent(req);
 
-  console.log('initiateTripCall IDs:', { tripId, touristUserId });
+  console.log("=== INITIATE TRIP CALL REQUEST ===");
+  console.log("Trip ID:", tripId);
+  console.log("Tourist User ID:", touristUserId);
+  console.log("Request Headers:", {
+    authorization: req.headers.authorization ? "Present" : "Missing",
+    contentType: req.headers["content-type"],
+  });
 
-  // Validate tourist user ID format
-  if (!mongoose.Types.ObjectId.isValid(touristUserId)) {
+  // Validate trip ID format
+  if (!mongoose.Types.ObjectId.isValid(tripId)) {
+    console.error("Invalid trip ID format:", tripId);
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
-      message: 'Invalid tourist user ID format',
+      message: "Invalid trip ID format",
     });
   }
 
-  const result = await newTripFlowService.initiateTripCall(
-    tripId,
-    touristUserId,
-    ipAddress,
-    userAgent
-  );
+  // Validate tourist user ID format
+  if (!mongoose.Types.ObjectId.isValid(touristUserId)) {
+    console.error("Invalid tourist user ID format:", touristUserId);
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: "Invalid tourist user ID format",
+    });
+  }
 
-  return res.status(HTTP_STATUS.CREATED).json({
-    success: true,
-    ...result,
-  });
+  try {
+    const result = await newTripFlowService.initiateTripCall(
+      tripId,
+      touristUserId,
+      ipAddress,
+      userAgent
+    );
+
+    console.log("Call initiated successfully:", {
+      callId: result.callId,
+      tripId: result.trip?.id,
+    });
+
+    return res.status(HTTP_STATUS.CREATED).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    console.error("Error in initiateTripCall controller:", error.message);
+    throw error; // Let asyncHandler handle it
+  }
 });
 
 /**

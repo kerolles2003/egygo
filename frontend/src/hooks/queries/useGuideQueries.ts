@@ -136,3 +136,26 @@ export const useGuideJoinCall = () => {
         mutationFn: guideService.joinCall,
     });
 };
+
+export const useCancelTrip = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: guideService.cancelTrip,
+        onSuccess: (_, id) => {
+            queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
+            queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
+        },
+    });
+};
+
+export const useProposeChange = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }: { id: string; data: any }) => 
+            guideService.proposeChange(id, data),
+        onSuccess: (_, { id }) => {
+            queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
+            queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
+        },
+    });
+};

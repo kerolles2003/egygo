@@ -110,10 +110,7 @@ class AuthService {
         throw new Error(ERROR_MESSAGES.INVALID_CREDENTIALS);
       }
 
-      // Check if email is verified
-      if (!user.isEmailVerified) {
-        throw new Error(ERROR_MESSAGES.EMAIL_NOT_VERIFIED);
-      }
+   
 
       // Verify password
       const isPasswordValid = await user.comparePassword(password);

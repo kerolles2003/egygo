@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import mongoose from "mongoose";
 import callRepository from "../repositories/callRepository.js";
 import tripRepository from "../repositories/tripRepository.js";
 import guideRepository from "../repositories/guideRepository.js";
@@ -25,6 +26,28 @@ class CallService {
    * @returns {Promise<Object>} Created call session
    */
   async createSession(touristUserId, guideUserId, tripId = null) {
+    console.log("=== CREATE CALL SESSION ===");
+    console.log("Input parameters:", { touristUserId, guideUserId, tripId });
+
+    // Validate input IDs
+    if (!mongoose.Types.ObjectId.isValid(touristUserId)) {
+      const error = new Error("Invalid tourist user ID");
+      error.status = 400;
+      throw error;
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(guideUserId)) {
+      const error = new Error("Invalid guide user ID");
+      error.status = 400;
+      throw error;
+    }
+
+    if (tripId && !mongoose.Types.ObjectId.isValid(tripId)) {
+      const error = new Error("Invalid trip ID");
+      error.status = 400;
+      throw error;
+    }
+
     // Verify guide exists
     const guide = await guideRepository.findByUserId(guideUserId);
     if (!guide) {
@@ -34,6 +57,8 @@ class CallService {
       error.status = 404;
       throw error;
     }
+
+    console.log("Guide found:", { guideId: guide._id, userId: guide.user });
 
     // Generate unique channel name
     const channelName = `call_${randomUUID()}`;
@@ -54,29 +79,40 @@ class CallService {
       tripId: tripId || undefined,
     };
 
-    const session = await callRepository.createCallSession(sessionData);
+    console.log("Creating call session with data:", sessionData);
 
-    // Update trip metadata if tripId provided
-    if (tripId) {
-      try {
-        await tripRepository.updateById(tripId, {
-          "meta.callId": session._id,
-        });
-      } catch (error) {
-        console.error("Failed to update trip with callId:", error);
-        // Non-blocking - call session still created
+    try {
+      const session = await callRepository.createCallSession(sessionData);
+      console.log("Call session created successfully:", session._id);
+
+      // Update trip metadata if tripId provided
+      if (tripId) {
+        try {
+          await tripRepository.updateById(tripId, {
+            "meta.callId": session._id,
+          });
+        } catch (error) {
+          console.error("Failed to update trip with callId:", error);
+          // Non-blocking - call session still created
+        }
       }
+
+      // Schedule auto-end timeout
+      this.scheduleAutoEnd(session._id, CALL_MAX_DURATION_SECONDS);
+
+      // Notify guide about incoming call (non-blocking)
+      notificationService
+        .notifyGuideCall(guideUserId, touristUserId, session._id)
+        .catch((err) =>
+          console.error("Failed to notify guide about call:", err)
+        );
+
+      return session;
+    } catch (error) {
+      console.error("Error creating call session:", error);
+      console.error("Validation errors:", error.errors);
+      throw error;
     }
-
-    // Schedule auto-end timeout
-    this.scheduleAutoEnd(session._id, CALL_MAX_DURATION_SECONDS);
-
-    // Notify guide about incoming call (non-blocking)
-    notificationService
-      .notifyGuideCall(guideUserId, touristUserId, session._id)
-      .catch((err) => console.error("Failed to notify guide about call:", err));
-
-    return session;
   }
 
   /**
@@ -345,7 +381,9 @@ class CallService {
   async getIncomingCallsForGuide(guideId) {
     console.log(`[CALL_DEBUG] Fetching incoming calls for guide ${guideId}`);
     const calls = await callRepository.findIncomingCalls(guideId);
-    console.log(`[CALL_DEBUG] Found ${calls.length} incoming calls for guide ${guideId}`);
+    console.log(
+      `[CALL_DEBUG] Found ${calls.length} incoming calls for guide ${guideId}`
+    );
     return calls;
   }
 }

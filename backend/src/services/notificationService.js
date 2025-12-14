@@ -187,6 +187,17 @@ class NotificationService {
     );
     // TODO: Implement tourist notification via email/push
   }
+
+  /**
+   * Notify tourist that trip is awaiting payment
+   */
+  async notifyTouristTripAwaitingPayment(tourist, trip) {
+    console.log(
+      `Trip ${trip._id} accepted by guide. Awaiting payment from tourist ${tourist.email}...`
+    );
+    // TODO: Implement payment notification via email/push
+    // This could include a link to the payment page
+  }
 }
 
 export default new NotificationService();

@@ -15,9 +15,60 @@ export interface User {
     preferences?: string[];
 }
 
+export interface GalleryImage {
+    _id: string;
+    url: string;
+    publicId: string;
+    uploadedAt: string;
+}
+
+export interface ReviewAspects {
+    communication?: number;
+    knowledge?: number;
+    professionalism?: number;
+    friendliness?: number;
+}
+
+export interface Review {
+    _id: string;
+    guide: Guide | string;
+    tourist: User;
+    trip: Trip | string;
+    rating: number;
+    comment?: string;
+    aspects?: ReviewAspects;
+    response?: {
+        text: string;
+        respondedAt: string;
+    };
+    helpfulCount: number;
+    isVerified: boolean;
+    isHidden: boolean;
+    createdAt: string;
+    updatedAt: string;
+    aspectsAverage?: number;
+}
+
+export interface ReviewStats {
+    averageRating: number;
+    totalReviews: number;
+    averageCommunication?: number;
+    averageKnowledge?: number;
+    averageProfessionalism?: number;
+    averageFriendliness?: number;
+    distribution?: {
+        1: number;
+        2: number;
+        3: number;
+        4: number;
+        5: number;
+    };
+}
+
 export interface Guide {
     _id: string;
     user: User;
+    name?: string; // Flattened or direct name
     isVerified: boolean;
     canEnterArchaeologicalSites: boolean;
     isLicensed: boolean;
@@ -25,8 +76,11 @@ export interface Guide {
     pricePerHour: number;
     bio?: string;
     rating: number;
+    ratingCount?: number;
+    experienceYears?: number;
     totalTrips: number;
     documents?: GuideDocument[];
+    gallery?: GalleryImage[];
     location?: {
         type: 'Point';
         coordinates: [number, number];
@@ -53,9 +107,13 @@ export interface Trip {
     };
     provinceId?: string; // New flow
     notes?: string;
-    status: 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'selecting_guide' | 'awaiting_call' | 'in_call' | 'pending_confirmation' | 'rejected';
+    status: 'draft' | 'selecting_guide' | 'awaiting_call' | 'in_call' | 'pending_confirmation' | 'awaiting_payment' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'rejected' | 'archived' | 'pending';
     totalPrice?: number;
     negotiatedPrice?: number;
+    paymentStatus?: 'unpaid' | 'pending' | 'paid' | 'deposit_paid' | 'refunded';
+    stripeSessionId?: string | null;
+    stripePaymentIntentId?: string | null;
+    currency?: string;
     cancellationReason?: string;
     cancelledBy?: 'tourist' | 'guide' | 'admin';
     cancelledAt?: string;
@@ -171,37 +229,69 @@ export interface Province {
     name: string;
     slug: string;
     description?: string;
-    image?: {
-        url: string;
-        publicId: string;
-    };
+    coverImage?: string;
+    population?: number;
+    area?: number;
+    capital?: string;
     location?: {
         type: 'Point';
         coordinates: [number, number];
     };
-    isActive: boolean;
+    isActive?: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface PlaceReview {
+    userName: string;
+    userAvatar?: string;
+    rating: number;
+    title?: string;
+    comment: string;
+    date: string;
+    helpful: number;
+}
+
+export interface PlaceTip {
+    text: string;
+    category: 'timing' | 'money' | 'safety' | 'general';
 }
 
 export interface Place {
     _id: string;
     name: string;
     slug: string;
+    type?: string;
     description?: string;
-    province: Province | string;
-    location: {
+    shortDescription?: string;
+    province?: Province | string;
+    location?: {
         type: 'Point';
         coordinates: [number, number];
-        address: string;
+        address?: string;
     };
-    images: {
-        url: string;
-        publicId: string;
-    }[];
-    category: string;
-    rating: number;
-    reviewsCount: number;
-    isActive: boolean;
+    address?: string;
+    images?: string[] | { url: string; publicId: string }[];
+    category?: string;
+    rating?: number;
+    reviewsCount?: number;
+    isActive?: boolean;
     tags?: string[];
+    ticketPrice?: number;
+    currency?: string;
+    openingHours?: string;
+    phone?: string;
+    website?: string;
+    email?: string;
+    eventDate?: string | null;
+    stars?: number;
+    reviews?: PlaceReview[];
+    tips?: PlaceTip[];
+    amenities?: string[];
+    facilities?: string[];
+    suggestedDuration?: string;
+    bestTimeToVisit?: string;
+    viewsCount?: number;
 }
 
 export interface AuthResponse {
@@ -276,6 +366,7 @@ export interface InitiateCallResponse {
         id: string;
         name: string;
     };
+    token?: string;
 }
 
 export interface EndCallResponse {
@@ -315,32 +406,4 @@ export interface LoginRequest {
     name?: string; // Sometimes used for auto-register
 }
 
-export interface CreateTripRequest {
-    startAt: string;
-    meetingAddress: string;
-    meetingPoint?: {
-        type: 'Point';
-        coordinates: [number, number];
-    };
-    totalDurationMinutes?: number;
-    notes?: string;
-    itinerary?: {
-        placeId: string;
-        visitDurationMinutes: number;
-        notes?: string;
-    }[];
-    createdFromPlaceId?: string;
-    provinceId?: string;
-    meta?: any;
-}
 
-export interface UpdateProfileRequest {
-    name?: string;
-    phone?: string;
-    bio?: string;
-    pricePerHour?: number;
-    languages?: string[];
-    preferences?: string[];
-    province?: string;
-    provinces?: string[];
-}

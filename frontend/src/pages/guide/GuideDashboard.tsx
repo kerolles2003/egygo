@@ -1,6 +1,6 @@
 import { useGuideTrips, useGuideProfile, useIncomingCalls } from '../../hooks/queries/useGuideQueries';
 import { Link, useNavigate } from 'react-router-dom';
-import { Phone, Video } from 'lucide-react';
+import { Phone, Video, Image as ImageIcon } from 'lucide-react';
 
 export const GuideDashboard = () => {
     const { data: profile } = useGuideProfile();
@@ -57,6 +57,27 @@ export const GuideDashboard = () => {
                         <dt className="text-sm font-medium text-gray-500 truncate">Pending Requests</dt>
                         <dd className="mt-1 text-3xl font-semibold text-gray-900">{pendingTrips.length}</dd>
                     </div>
+                </div>
+            </div>
+
+            {/* Quick Actions */}
+            <div className="bg-white shadow sm:rounded-lg p-6">
+                <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">Quick Actions</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <Link
+                        to="/guide/gallery"
+                        className="flex items-center gap-3 p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors"
+                    >
+                        <div className="p-2 bg-blue-100 rounded-lg">
+                            <ImageIcon className="w-6 h-6 text-blue-600" />
+                        </div>
+                        <div>
+                            <h4 className="font-semibold text-gray-900">Gallery</h4>
+                            <p className="text-sm text-gray-500">
+                                {profile?.data.gallery?.length || 0} images
+                            </p>
+                        </div>
+                    </Link>
                 </div>
             </div>
 

@@ -148,10 +148,7 @@ class GuideRepository {
    */
   async findByProvince(provinceId, filters = {}, options = {}) {
     const query = {
-      $or: [
-        { province: provinceId },
-        { provinces: provinceId }
-      ]
+      $or: [{ province: provinceId }, { provinces: provinceId }],
     };
 
     if (filters.language) {
@@ -236,6 +233,28 @@ class GuideRepository {
     return await Guide.findOne({ slug })
       .populate("user", "name email avatar")
       .populate("province", "name slug");
+  }
+
+  /**
+   * Add gallery images to guide
+   */
+  async addGalleryImages(guideId, images) {
+    return await Guide.findByIdAndUpdate(
+      guideId,
+      { $push: { gallery: { $each: images } } },
+      { new: true, runValidators: true }
+    ).populate("user", "-password");
+  }
+
+  /**
+   * Remove gallery image from guide
+   */
+  async removeGalleryImage(guideId, imageId) {
+    return await Guide.findByIdAndUpdate(
+      guideId,
+      { $pull: { gallery: { _id: imageId } } },
+      { new: true }
+    ).populate("user", "-password");
   }
 }
 

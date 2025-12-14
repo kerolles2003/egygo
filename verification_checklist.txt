@@ -1,0 +1,68 @@
+EGYGO Trip Flow Verification Checklist
+
+1. Environment Setup
+- [ ] Ensure MongoDB is running.
+- [ ] Ensure .env contains valid MONGO_URI, STRIPE_SECRET_KEY, and STRIPE_WEBHOOK_SECRET.
+- [ ] Run 'npm install' in backend/ to ensure new dependencies (if any) are installed.
+
+2. Automated Verification
+- [ ] Run the automated lifecycle script:
+    > cd backend
+    > node verify_trip_lifecycle.js
+- [ ] Verify the output shows "VERIFICATION SUCCESSFUL: Full Lifecycle Passed".
+- [ ] Check MongoDB directly to ensure the created Trip has status: 'confirmed' and paymentStatus: 'paid'.
+
+3. Manual Frontend Verification
+A. Tourist - Trip Creation
+- [ ] Login as Tourist.
+- [ ] Navigate to "Create Trip".
+- [ ] Select a location (Province or Place).
+- [ ] Enter Date/Time (Future).
+- [ ] Submit.
+- [ ] Verify: Page redirects to "Select Guide".
+- [ ] Verify: URL is /trips/:tripId/guides.
+
+B. Tourist - Guide Selection
+- [ ] On the "Select Guide" page, verify a list of guides appears.
+- [ ] Click "Select" on a guide.
+- [ ] Verify: Page redirects to Trip Details / Call Initiation.
+- [ ] Verify: "Initiate Call" button is visible.
+
+C. Tourist - Call & Negotiation
+- [ ] Click "Initiate Call".
+- [ ] Verify: Call interface opens (Mock or Real).
+- [ ] Verify: "End Call" button is visible.
+- [ ] Simulate End Call:
+    - Enter Summary: "Test Summary".
+    - Enter Negotiated Price: "150".
+    - Click "End & Submit".
+- [ ] Verify: Status updates to "Waiting for Guide Confirmation" (Pending Confirmation).
+
+D. Guide - Acceptance
+- [ ] Login as Guide (the one selected).
+- [ ] Navigate to "My Trips" or "Requests".
+- [ ] Open the Trip Details.
+- [ ] Verify: Status is "Pending Confirmation".
+- [ ] Verify: "Accept" and "Reject" buttons are visible.
+- [ ] Click "Accept".
+- [ ] Verify: Status changes to "Awaiting Payment".
+
+E. Tourist - Payment
+- [ ] Login as Tourist again.
+- [ ] Navigate to the Trip Details.
+- [ ] Verify: "Pay Now" button is visible.
+- [ ] Click "Pay Now".
+- [ ] Verify: Redirects to Stripe Checkout.
+- [ ] Complete Payment (Test Card).
+- [ ] Verify: Redirects back to Trip Details.
+- [ ] Verify: Status is "Confirmed".
+
+4. Negative Test Cases (Manual)
+- [ ] Invalid User: Try to select a guide for a trip you don't create (API Postman).
+- [ ] Invalid Status: Try to initiate a call for a trip that is already 'confirmed'.
+- [ ] Invalid Guide: Try to accept a trip as a guide who wasn't selected.
+
+5. Security & Validation Checks
+- [ ] Verify trip.candidateGuides are frozen after selection (Database check).
+- [ ] Verify negotiatedPrice is present before payment logic runs.
+- [ ] Verify Webhook signature validation is active in paymentController.js.

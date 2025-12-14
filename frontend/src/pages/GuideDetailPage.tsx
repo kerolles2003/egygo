@@ -1,113 +1,259 @@
-import { useParams } from 'react-router-dom';
+import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { usePublicGuide } from '../hooks/queries/useGuideQueries';
-import { Star, MapPin, Globe, Award, Calendar } from 'lucide-react';
+import { useSelectGuide } from '../hooks/queries/useTouristQueries';
+import { Star, MapPin, Globe, Award, Briefcase, ArrowLeft, CheckCircle, Map } from 'lucide-react';
+import type { Guide, Province } from '../types';
 
-export const GuideDetailPage = () => {
+export default function GuideDetailPage() {
     const { id } = useParams<{ id: string }>();
+    const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const selectForTripId = searchParams.get('selectForTrip');
+    
     const { data, isLoading, error } = usePublicGuide(id || '');
+    const selectGuide = useSelectGuide();
 
-    // Normalize data
-    const guide = data?.data;
+    const guide: Guide | undefined = data?.data;
 
-    if (isLoading) return (
-        <div className="flex justify-center items-center min-h-[50vh]">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-500"></div>
-        </div>
-    );
+    const handleSelectForTrip = async () => {
+        if (!guide || !selectForTripId) return;
+        try {
+            await selectGuide.mutateAsync({ tripId: selectForTripId, guideId: guide._id });
+            navigate(`/trips/${selectForTripId}/call`);
+        } catch (err) {
+            console.error('Failed to select guide:', err);
+        }
+    };
 
-    if (error || !guide) return (
-        <div className="flex justify-center items-center min-h-[50vh] text-red-500">
-            Guide not found or error loading profile.
-        </div>
-    );
+    const getProvinceNames = (provinces: (Province | string)[] | undefined): string => {
+        if (!provinces || provinces.length === 0) return 'Egypt';
+        const names = provinces.map(p => {
+            if (typeof p === 'string') return '';
+            return p.name || '';
+        }).filter(Boolean);
+        return names.join(', ') || 'Egypt';
+    };
+
+    if (isLoading) {
+        return (
+            <div className="flex justify-center items-center min-h-screen">
+                <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-amber-600"></div>
+            </div>
+        );
+    }
+
+    if (error || !guide) {
+        return (
+            <div className="flex flex-col justify-center items-center min-h-screen text-center px-4">
+                <div className="text-red-500 text-xl font-semibold mb-4">Guide not found</div>
+                <Link to="/guides" className="text-amber-600 hover:text-amber-700 font-medium">
+                    Return to guides list
+                </Link>
+            </div>
+        );
+    }
 
     return (
-        <div className="min-h-screen bg-gray-50 py-12">
-            <div className="container mx-auto px-4">
-                <div className="bg-white rounded-2xl shadow-xl overflow-hidden max-w-5xl mx-auto">
-                    {/* Header / Cover */}
-                    <div className="h-48 bg-gradient-to-r from-amber-500 to-orange-600 relative">
-                        <div className="absolute -bottom-16 left-8">
-                            <img
-                                src={guide.user?.avatar?.url || 'https://placehold.co/400x400?text=Guide'}
-                                alt={guide.user?.name}
-                                className="w-32 h-32 rounded-full border-4 border-white shadow-lg object-cover bg-white"
-                            />
+        <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-8">
+            <div className="container mx-auto px-4 max-w-6xl">
+                <Link
+                    to={selectForTripId ? `/trips/${selectForTripId}/guides` : "/guides"}
+                    className="inline-flex items-center text-gray-600 hover:text-amber-600 font-medium mb-6 transition-colors"
+                >
+                    <ArrowLeft className="w-5 h-5 mr-2" />
+                    {selectForTripId ? 'Back to guide selection' : 'Back to all guides'}
+                </Link>
+
+                <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+                    <div className="relative h-64 md:h-80 bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600">
+                        <div className="absolute inset-0 bg-black/10"></div>
+                        <div className="absolute -bottom-16 left-6 md:left-12">
+                            <div className="relative">
+                                <img
+                                    src={(guide as any).photo?.url || guide.user?.avatar?.url || guide.gallery?.[0]?.url || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400'}
+                                    alt={guide.user?.name || guide.name}
+                                    className="w-32 h-32 md:w-40 md:h-40 rounded-3xl border-8 border-white shadow-2xl object-cover bg-white"
+                                    onError={(e) => {
+                                        e.currentTarget.src = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400';
+                                    }}
+                                />
+                                {guide.isVerified && (
+                                    <div className="absolute -top-2 -right-2 bg-green-500 text-white p-2 rounded-full shadow-lg">
+                                        <CheckCircle className="w-5 h-5" />
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
 
-                    <div className="pt-20 px-8 pb-8">
-                        <div className="flex flex-col md:flex-row justify-between items-start gap-6">
-                            <div>
-                                <h1 className="text-3xl font-bold text-gray-900 mb-2">{guide.user?.name}</h1>
-                                <div className="flex items-center text-gray-600 mb-4">
-                                    <MapPin className="w-4 h-4 mr-1" />
-                                    <span>Cairo, Egypt</span>
-                                    <span className="mx-2">•</span>
-                                    <Star className="w-4 h-4 text-amber-400 mr-1 fill-current" />
-                                    <span className="font-semibold text-gray-900">{guide.rating}</span>
-                                    <span className="text-gray-500 ml-1">({guide.totalTrips} trips)</span>
+                    <div className="pt-20 md:pt-24 px-6 md:px-12 pb-8">
+                        <div className="flex flex-col lg:flex-row justify-between items-start gap-6 mb-8">
+                            <div className="flex-1">
+                                <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
+                                    {guide.user?.name || guide.name}
+                                </h1>
+                                <div className="flex flex-wrap items-center gap-4 text-gray-600 mb-4">
+                                    <div className="flex items-center">
+                                        <MapPin className="w-5 h-5 mr-1.5 text-amber-600" />
+                                        <span className="font-medium">{getProvinceNames(guide.provinces as any)}</span>
+                                    </div>
+                                    <div className="flex items-center bg-amber-50 px-3 py-1 rounded-full">
+                                        <Star className="w-5 h-5 text-amber-500 mr-1.5 fill-amber-500" />
+                                        <span className="font-bold text-gray-900">{guide.rating?.toFixed(1) || 'New'}</span>
+                                        <span className="text-gray-500 ml-1">({guide.ratingCount || 0} reviews)</span>
+                                    </div>
+                                    <div className="flex items-center">
+                                        <Briefcase className="w-5 h-5 mr-1.5 text-gray-500" />
+                                        <span><strong>{guide.totalTrips || 0}</strong> trips completed</span>
+                                    </div>
                                 </div>
-                                <div className="flex flex-wrap gap-2 mb-6">
+                                <div className="flex flex-wrap gap-2">
                                     {guide.languages?.map((lang: string, index: number) => (
-                                        <span key={index} className="px-3 py-1 bg-amber-50 text-amber-700 rounded-full text-sm font-medium border border-amber-100">
+                                        <span key={index} className="px-4 py-2 bg-amber-50 text-amber-700 rounded-full text-sm font-semibold border-2 border-amber-200 inline-flex items-center">
+                                            <Globe className="w-4 h-4 mr-1.5" />
                                             {lang}
                                         </span>
                                     ))}
                                 </div>
                             </div>
 
-                            <div className="flex flex-col items-end gap-3">
-                                <div className="text-center bg-gray-50 px-6 py-3 rounded-xl border border-gray-100">
-                                    <span className="block text-2xl font-bold text-amber-600">${guide.pricePerHour}</span>
-                                    <span className="text-sm text-gray-500">per hour</span>
+                            <div className="flex flex-col items-end gap-3 lg:min-w-[200px]">
+                                <div className="text-center bg-gradient-to-br from-amber-50 to-orange-50 px-8 py-4 rounded-2xl border-2 border-amber-200 shadow-lg w-full">
+                                    <span className="block text-4xl font-bold text-amber-600">${guide.pricePerHour}</span>
+                                    <span className="text-sm text-gray-600 font-medium">per hour</span>
                                 </div>
-                                <button className="px-8 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition-colors shadow-lg shadow-amber-500/30 w-full md:w-auto">
-                                    Book Now
-                                </button>
+                                {selectForTripId ? (
+                                    <button
+                                        onClick={handleSelectForTrip}
+                                        disabled={selectGuide.isPending}
+                                        className="px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-2xl font-bold hover:from-green-600 hover:to-emerald-700 transition-all shadow-xl shadow-green-500/30 w-full disabled:opacity-50"
+                                    >
+                                        {selectGuide.isPending ? 'Selecting...' : 'Select for Trip'}
+                                    </button>
+                                ) : (
+                                    <button className="px-8 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-2xl font-bold hover:from-amber-600 hover:to-orange-600 transition-all shadow-xl shadow-amber-500/30 w-full">
+                                        Book This Guide
+                                    </button>
+                                )}
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8 border-t border-gray-100 pt-8">
-                            <div className="md:col-span-2 space-y-8">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-10 border-t-2 border-gray-100 pt-10">
+                            <div className="lg:col-span-2 space-y-10">
                                 <section>
-                                    <h2 className="text-xl font-bold text-gray-900 mb-4">About Me</h2>
-                                    <p className="text-gray-600 leading-relaxed">
+                                    <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
+                                        <div className="w-1 h-8 bg-amber-500 mr-3 rounded-full"></div>
+                                        About
+                                    </h2>
+                                    <p className="text-gray-700 leading-relaxed text-lg">
                                         {guide.bio || "No bio available."}
                                     </p>
                                 </section>
 
+                                {guide.experienceYears && (
+                                    <section className="bg-amber-50 p-6 rounded-2xl border border-amber-200">
+                                        <div className="flex items-center gap-4">
+                                            <Award className="w-12 h-12 text-amber-600" />
+                                            <div>
+                                                <p className="text-3xl font-bold text-amber-600">{guide.experienceYears}</p>
+                                                <p className="text-gray-700 font-medium">Years of Experience</p>
+                                            </div>
+                                        </div>
+                                    </section>
+                                )}
+
                                 <section>
-                                    <h2 className="text-xl font-bold text-gray-900 mb-4">Credentials</h2>
+                                    <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
+                                        <div className="w-1 h-8 bg-amber-500 mr-3 rounded-full"></div>
+                                        Credentials & Specializations
+                                    </h2>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        {guide.isVerified && (
+                                            <div className="flex items-center p-5 bg-green-50 rounded-xl text-green-700 border-2 border-green-200">
+                                                <CheckCircle className="w-6 h-6 mr-3 flex-shrink-0" />
+                                                <span className="font-semibold">Verified Guide</span>
+                                            </div>
+                                        )}
                                         {guide.isLicensed && (
-                                            <div className="flex items-center p-4 bg-green-50 rounded-lg text-green-700 border border-green-100">
-                                                <Award className="w-5 h-5 mr-3" />
-                                                <span className="font-medium">Licensed Guide</span>
+                                            <div className="flex items-center p-5 bg-blue-50 rounded-xl text-blue-700 border-2 border-blue-200">
+                                                <Award className="w-6 h-6 mr-3 flex-shrink-0" />
+                                                <span className="font-semibold">Licensed Professional</span>
                                             </div>
                                         )}
                                         {guide.canEnterArchaeologicalSites && (
-                                            <div className="flex items-center p-4 bg-blue-50 rounded-lg text-blue-700 border border-blue-100">
-                                                <Globe className="w-5 h-5 mr-3" />
-                                                <span className="font-medium">Archaeological Access</span>
+                                            <div className="flex items-center p-5 bg-purple-50 rounded-xl text-purple-700 border-2 border-purple-200">
+                                                <Map className="w-6 h-6 mr-3 flex-shrink-0" />
+                                                <span className="font-semibold">Archaeological Sites Access</span>
                                             </div>
                                         )}
                                     </div>
                                 </section>
+
+                                {guide.gallery && guide.gallery.length > 0 && (
+                                    <section>
+                                        <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
+                                            <div className="w-1 h-8 bg-amber-500 mr-3 rounded-full"></div>
+                                            Photo Gallery
+                                        </h2>
+                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                            {guide.gallery.slice(0, 4).map((img, index) => (
+                                                <div key={index} className="relative aspect-square rounded-xl overflow-hidden group">
+                                                    <img
+                                                        src={img.url}
+                                                        alt={`Gallery ${index + 1}`}
+                                                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                        onError={(e) => {
+                                                            e.currentTarget.src = 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400';
+                                                        }}
+                                                    />
+                                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors"></div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {guide.location && guide.location.coordinates && (
+                                    <section>
+                                        <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
+                                            <div className="w-1 h-8 bg-amber-500 mr-3 rounded-full"></div>
+                                            Location
+                                        </h2>
+                                        <div className="bg-gray-100 rounded-2xl p-8 border-2 border-gray-200 text-center">
+                                            <MapPin className="w-12 h-12 text-amber-600 mx-auto mb-3" />
+                                            <p className="text-gray-700 font-medium">
+                                                Coordinates: {guide.location.coordinates[1].toFixed(4)}, {guide.location.coordinates[0].toFixed(4)}
+                                            </p>
+                                            <p className="text-sm text-gray-500 mt-2">Map preview coming soon</p>
+                                        </div>
+                                    </section>
+                                )}
                             </div>
 
                             <div className="space-y-6">
-                                <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
-                                    <h3 className="font-bold text-gray-900 mb-4 flex items-center">
-                                        <Calendar className="w-5 h-5 mr-2 text-amber-500" />
-                                        Availability
-                                    </h3>
-                                    <p className="text-gray-600 text-sm mb-4">
-                                        Contact me to check my availability for your preferred dates.
-                                    </p>
-                                    <button className="w-full py-2 bg-white border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition-colors">
-                                        Send Message
-                                    </button>
+                                <div className="bg-white p-6 rounded-2xl border-2 border-gray-200 shadow-lg sticky top-6">
+                                    <h3 className="font-bold text-lg text-gray-900 mb-4">Quick Stats</h3>
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+                                            <span className="text-gray-600">Rating</span>
+                                            <div className="flex items-center">
+                                                <Star className="w-5 h-5 text-amber-500 fill-amber-500 mr-1" />
+                                                <span className="font-bold text-gray-900">{guide.rating?.toFixed(1) || 'N/A'}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+                                            <span className="text-gray-600">Reviews</span>
+                                            <span className="font-bold text-gray-900">{guide.ratingCount || 0}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+                                            <span className="text-gray-600">Completed Trips</span>
+                                            <span className="font-bold text-gray-900">{guide.totalTrips || 0}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-gray-600">Languages</span>
+                                            <span className="font-bold text-gray-900">{guide.languages?.length || 0}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -116,6 +262,4 @@ export const GuideDetailPage = () => {
             </div>
         </div>
     );
-};
-
-export default GuideDetailPage;
+}

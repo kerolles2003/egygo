@@ -34,7 +34,7 @@ export const verifyOTP = asyncHandler(async (req, res) => {
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
-    ...result,
+    ...result, // todo : delete this line
   });
 });
 
@@ -49,7 +49,7 @@ export const resendOTP = asyncHandler(async (req, res) => {
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
-    ...result,
+    ...result, // todo : delete this line
   });
 });
 

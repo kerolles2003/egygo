@@ -87,5 +87,14 @@ export const tripService = {
     rejectTrip: async (tripId: string, reason: string) => {
         const response = await apiClient.put<ApiResponse<Trip>>(`/guide/trips/${tripId}/reject`, { reason });
         return response.data;
+    },
+
+    // Payment: Create Stripe Checkout Session
+    createCheckoutSession: async (tripId: string) => {
+        const response = await apiClient.post<ApiResponse<{
+            checkoutUrl: string;
+            sessionId: string;
+        }>>(`/tourist/trips/${tripId}/create-checkout-session`);
+        return response.data;
     }
 };

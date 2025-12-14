@@ -1,14 +1,11 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useTripGuides, useSelectGuide } from '../../hooks/queries/useTouristQueries';
+import { useTripGuides } from '../../hooks/queries/useTouristQueries';
 import { Star, MapPin, Globe, DollarSign, User } from 'lucide-react';
-import { useState } from 'react';
 
 export const TripGuidesPage = () => {
     const { tripId } = useParams<{ tripId: string }>();
     const navigate = useNavigate();
     const { data, isLoading, error } = useTripGuides(tripId || '');
-    const selectGuide = useSelectGuide();
-    const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
 
     if (isLoading) {
         return (
@@ -52,16 +49,9 @@ export const TripGuidesPage = () => {
 
     const { data: guides, trip } = data;
 
-    const handleSelectGuide = async (guideId: string) => {
+    const handleViewProfile = (guideId: string) => {
         if (!tripId) return;
-        setSelectedGuideId(guideId);
-        try {
-            await selectGuide.mutateAsync({ tripId, guideId });
-            navigate(`/trips/${tripId}/call`);
-        } catch (err) {
-            console.error('Failed to select guide:', err);
-            setSelectedGuideId(null);
-        }
+        navigate(`/guides/${guideId}?selectForTrip=${tripId}`);
     };
 
     return (
@@ -87,8 +77,7 @@ export const TripGuidesPage = () => {
                         {guides.map((guide) => (
                             <div
                                 key={guide._id}
-                                className={`bg-white rounded-xl shadow-sm overflow-hidden border-2 transition-all hover:shadow-md ${selectedGuideId === guide._id ? 'border-amber-500 ring-2 ring-amber-200' : 'border-transparent hover:border-gray-200'
-                                    }`}
+                                className="bg-white rounded-xl shadow-sm overflow-hidden border-2 border-transparent hover:border-gray-200 transition-all hover:shadow-md"
                             >
                                 <div className="p-6">
                                     <div className="flex items-center space-x-4 mb-4">
@@ -139,11 +128,10 @@ export const TripGuidesPage = () => {
                                     </div>
 
                                     <button
-                                        onClick={() => handleSelectGuide(guide._id)}
-                                        disabled={selectGuide.isPending}
-                                        className="w-full py-2 px-4 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        onClick={() => handleViewProfile(guide._id)}
+                                        className="w-full py-2 px-4 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors"
                                     >
-                                        {selectGuide.isPending && selectedGuideId === guide._id ? 'Selecting...' : 'Select Guide'}
+                                        View Profile & Select
                                     </button>
                                 </div>
                             </div>

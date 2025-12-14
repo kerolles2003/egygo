@@ -13,6 +13,7 @@ import { ProfilePage } from './pages/profile/ProfilePage';
 import { GuideDashboard } from './pages/guide/GuideDashboard';
 import { GuideApplyPage } from './pages/guide/GuideApplyPage';
 import { GuideDocumentsPage } from './pages/guide/GuideDocumentsPage';
+import { GuideGalleryPage } from './pages/guide/GuideGalleryPage';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminGuideDetailPage } from './pages/admin/AdminGuideDetailPage';
 import { AdminAttractionPage } from './pages/admin/AdminAttractionPage';
@@ -21,6 +22,7 @@ import ProvinceListPage from './pages/ProvinceListPage';
 import PlaceListPage from './pages/PlaceListPage';
 import { PlaceDetailPage } from './pages/PlaceDetailPage';
 import { ProvinceDetailPage } from './pages/ProvinceDetailPage';
+import { ProvinceCategoryPage } from './pages/ProvinceCategoryPage';
 import GuideListPage from './pages/GuideListPage';
 import GuideDetailPage from './pages/GuideDetailPage';
 
@@ -36,6 +38,7 @@ function App() {
           <Route path="attractions" element={<AttractionListPage />} />
           <Route path="provinces" element={<ProvinceListPage />} />
           <Route path="provinces/:slug" element={<ProvinceDetailPage />} />
+          <Route path="provinces/:slug/:category" element={<ProvinceCategoryPage />} />
           <Route path="places" element={<PlaceListPage />} />
           <Route path="places/:id" element={<PlaceDetailPage />} />
           <Route path="guides" element={<GuideListPage />} />
@@ -52,6 +55,7 @@ function App() {
           <Route path="guide/dashboard" element={<GuideDashboard />} />
           <Route path="guide/apply" element={<GuideApplyPage />} />
           <Route path="guide/documents" element={<GuideDocumentsPage />} />
+          <Route path="guide/gallery" element={<GuideGalleryPage />} />
 
           {/* Admin Routes */}
           <Route path="admin/dashboard" element={<AdminDashboard />} />

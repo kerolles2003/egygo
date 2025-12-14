@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
 const documentSchema = new mongoose.Schema(
   {
@@ -13,7 +13,7 @@ const documentSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ['id_document', 'tourism_card', 'english_certificate', 'other'],
+      enum: ["id_document", "tourism_card", "english_certificate", "other"],
     },
     uploadedAt: {
       type: Date,
@@ -21,8 +21,8 @@ const documentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'approved', 'rejected'],
-      default: 'pending',
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
     },
     note: {
       type: String, // Admin note on rejection/approval
@@ -35,19 +35,21 @@ const guideSchema = new mongoose.Schema(
   {
     user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
       required: true,
       unique: true,
     },
     province: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Province',
+      ref: "Province",
       index: true,
     },
-    provinces: [{
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Province',
-    }],
+    provinces: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Province",
+      },
+    ],
     name: {
       type: String,
       required: true,
@@ -62,6 +64,10 @@ const guideSchema = new mongoose.Schema(
     isVerified: {
       type: Boolean,
       default: false,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
     },
     canEnterArchaeologicalSites: {
       type: Boolean,
@@ -98,10 +104,26 @@ const guideSchema = new mongoose.Schema(
         default: null,
       },
     },
+    gallery: [
+      {
+        url: {
+          type: String,
+          required: true,
+        },
+        publicId: {
+          type: String,
+          required: true,
+        },
+        uploadedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
     location: {
       type: {
         type: String,
-        enum: ['Point'],
+        enum: ["Point"],
       },
       coordinates: {
         type: [Number], // [longitude, latitude]
@@ -143,11 +165,11 @@ const guideSchema = new mongoose.Schema(
 // Index for queries
 guideSchema.index({ province: 1 });
 guideSchema.index({ slug: 1 });
-guideSchema.index({ location: '2dsphere' });
+guideSchema.index({ location: "2dsphere" });
 guideSchema.index({ isVerified: 1, isActive: 1 });
 guideSchema.index({ pricePerHour: 1 });
 guideSchema.index({ languages: 1 });
 
-const Guide = mongoose.model('Guide', guideSchema);
+const Guide = mongoose.model("Guide", guideSchema);
 
 export default Guide;

@@ -1,10 +1,17 @@
-import mongoose from 'mongoose';
-import guideRepository from '../repositories/guideRepository.js';
-import userRepository from '../repositories/userRepository.js';
-import cloudinaryService from './cloudinaryService.js';
-import notificationService from './notificationService.js';
-import { ERROR_MESSAGES, SUCCESS_MESSAGES, DOCUMENT_TYPES, DOCUMENT_STATUS, CLOUDINARY_FOLDERS, AUDIT_ACTIONS } from '../utils/constants.js';
-import { logAudit } from '../utils/auditLogger.js';
+import mongoose from "mongoose";
+import guideRepository from "../repositories/guideRepository.js";
+import userRepository from "../repositories/userRepository.js";
+import cloudinaryService from "./cloudinaryService.js";
+import notificationService from "./notificationService.js";
+import {
+  ERROR_MESSAGES,
+  SUCCESS_MESSAGES,
+  DOCUMENT_TYPES,
+  DOCUMENT_STATUS,
+  CLOUDINARY_FOLDERS,
+  AUDIT_ACTIONS,
+} from "../utils/constants.js";
+import { logAudit } from "../utils/auditLogger.js";
 
 /**
  * Guide Service - Business logic for guide operations
@@ -25,12 +32,12 @@ class GuideService {
     // Check if guide profile already exists
     const existingGuide = await guideRepository.findByUserId(userId);
     if (existingGuide) {
-      throw new Error('Guide profile already exists');
+      throw new Error("Guide profile already exists");
     }
 
     // Validate required documents
     if (!files.idDocument || files.idDocument.length === 0) {
-      throw new Error('ID document is required');
+      throw new Error("ID document is required");
     }
 
     if (isLicensed && (!files.tourismCard || files.tourismCard.length === 0)) {
@@ -39,7 +46,7 @@ class GuideService {
 
     // Validate required photo
     if (!files.photo || files.photo.length === 0) {
-      throw new Error('Guide photo is required');
+      throw new Error("Guide photo is required");
     }
 
     // Prepare documents array
@@ -47,7 +54,10 @@ class GuideService {
 
     // Upload ID document
     const idDocFolder = `${CLOUDINARY_FOLDERS.GUIDES}/${userId}/documents`;
-    const idDocUpload = await cloudinaryService.uploadFile(files.idDocument[0].path, idDocFolder);
+    const idDocUpload = await cloudinaryService.uploadFile(
+      files.idDocument[0].path,
+      idDocFolder
+    );
     documents.push({
       url: idDocUpload.url,
       publicId: idDocUpload.publicId,
@@ -57,7 +67,10 @@ class GuideService {
 
     // Upload tourism card if licensed
     if (isLicensed && files.tourismCard && files.tourismCard.length > 0) {
-      const tourismCardUpload = await cloudinaryService.uploadFile(files.tourismCard[0].path, idDocFolder);
+      const tourismCardUpload = await cloudinaryService.uploadFile(
+        files.tourismCard[0].path,
+        idDocFolder
+      );
       documents.push({
         url: tourismCardUpload.url,
         publicId: tourismCardUpload.publicId,
@@ -68,7 +81,10 @@ class GuideService {
 
     // Upload English certificate if provided
     if (files.englishCertificate && files.englishCertificate.length > 0) {
-      const certUpload = await cloudinaryService.uploadFile(files.englishCertificate[0].path, idDocFolder);
+      const certUpload = await cloudinaryService.uploadFile(
+        files.englishCertificate[0].path,
+        idDocFolder
+      );
       documents.push({
         url: certUpload.url,
         publicId: certUpload.publicId,
@@ -80,7 +96,10 @@ class GuideService {
     // Upload other documents if provided
     if (files.otherDocs && files.otherDocs.length > 0) {
       for (const file of files.otherDocs) {
-        const upload = await cloudinaryService.uploadFile(file.path, idDocFolder);
+        const upload = await cloudinaryService.uploadFile(
+          file.path,
+          idDocFolder
+        );
         documents.push({
           url: upload.url,
           publicId: upload.publicId,
@@ -92,7 +111,10 @@ class GuideService {
 
     // Upload photo (required)
     const photoFolder = `${CLOUDINARY_FOLDERS.GUIDES}/${userId}/photos`;
-    const photoUpload = await cloudinaryService.uploadFile(files.photo[0].path, photoFolder);
+    const photoUpload = await cloudinaryService.uploadFile(
+      files.photo[0].path,
+      photoFolder
+    );
     const photoData = {
       url: photoUpload.url,
       publicId: photoUpload.publicId,
@@ -105,7 +127,7 @@ class GuideService {
       languages: Array.isArray(languages) ? languages : [languages],
       pricePerHour,
       bio,
-      isLicensed: isLicensed === 'true' || isLicensed === true,
+      isLicensed: isLicensed === "true" || isLicensed === true,
       documents,
       photo: photoData,
       rating: 0,
@@ -114,15 +136,18 @@ class GuideService {
     });
 
     // Update user role to guide
-    await userRepository.findByIdAndUpdate(userId, { role: 'guide' });
+    await userRepository.findByIdAndUpdate(userId, { role: "guide" });
 
     // Log audit
     await logAudit({
       userId,
       action: AUDIT_ACTIONS.APPLY_GUIDE,
-      resourceType: 'guide',
+      resourceType: "guide",
       resourceId: guide._id,
-      details: { isLicensed: guide.isLicensed, documentsCount: documents.length },
+      details: {
+        isLicensed: guide.isLicensed,
+        documentsCount: documents.length,
+      },
       ipAddress,
       userAgent,
     });
@@ -159,13 +184,16 @@ class GuideService {
       status: DOCUMENT_STATUS.PENDING,
     };
 
-    const updatedGuide = await guideRepository.addDocument(guide._id, documentData);
+    const updatedGuide = await guideRepository.addDocument(
+      guide._id,
+      documentData
+    );
 
     // Log audit
     await logAudit({
       userId,
       action: AUDIT_ACTIONS.UPLOAD_DOCUMENT,
-      resourceType: 'document',
+      resourceType: "document",
       resourceId: guide._id,
       details: { documentType },
       ipAddress,
@@ -174,7 +202,11 @@ class GuideService {
 
     // Notify admins if tourism card
     if (documentType === DOCUMENT_TYPES.TOURISM_CARD) {
-      await notificationService.notifyAdminDocumentUploaded(guide, user, documentData);
+      await notificationService.notifyAdminDocumentUploaded(
+        guide,
+        user,
+        documentData
+      );
     }
 
     return {
@@ -202,14 +234,21 @@ class GuideService {
     await cloudinaryService.deleteFile(document.publicId);
 
     // Remove from guide
-    const updatedGuide = await guideRepository.removeDocument(guide._id, documentId);
+    const updatedGuide = await guideRepository.removeDocument(
+      guide._id,
+      documentId
+    );
 
     // Adjust flags based on remaining documents
     const hasTourismCard = updatedGuide.documents.some(
-      doc => doc.type === DOCUMENT_TYPES.TOURISM_CARD && doc.status === DOCUMENT_STATUS.APPROVED
+      (doc) =>
+        doc.type === DOCUMENT_TYPES.TOURISM_CARD &&
+        doc.status === DOCUMENT_STATUS.APPROVED
     );
     const hasApprovedIdDoc = updatedGuide.documents.some(
-      doc => doc.type === DOCUMENT_TYPES.ID_DOCUMENT && doc.status === DOCUMENT_STATUS.APPROVED
+      (doc) =>
+        doc.type === DOCUMENT_TYPES.ID_DOCUMENT &&
+        doc.status === DOCUMENT_STATUS.APPROVED
     );
 
     await guideRepository.findByIdAndUpdate(guide._id, {
@@ -221,7 +260,7 @@ class GuideService {
     await logAudit({
       userId,
       action: AUDIT_ACTIONS.DELETE_DOCUMENT,
-      resourceType: 'document',
+      resourceType: "document",
       resourceId: guide._id,
       details: { documentId, documentType: document.type },
       ipAddress,
@@ -243,21 +282,26 @@ class GuideService {
     }
 
     // If toggling isLicensed to true, validate tourism card exists
-    if (updateData.isLicensed === true || updateData.isLicensed === 'true') {
-      const hasTourismCard = guide.documents.some(doc => doc.type === DOCUMENT_TYPES.TOURISM_CARD);
+    if (updateData.isLicensed === true || updateData.isLicensed === "true") {
+      const hasTourismCard = guide.documents.some(
+        (doc) => doc.type === DOCUMENT_TYPES.TOURISM_CARD
+      );
       if (!hasTourismCard) {
         throw new Error(ERROR_MESSAGES.TOURISM_CARD_REQUIRED);
       }
     }
 
     // Update guide
-    const updatedGuide = await guideRepository.findByIdAndUpdate(guide._id, updateData);
+    const updatedGuide = await guideRepository.findByIdAndUpdate(
+      guide._id,
+      updateData
+    );
 
     // Log audit
     await logAudit({
       userId,
       action: AUDIT_ACTIONS.UPDATE_GUIDE_PROFILE,
-      resourceType: 'guide',
+      resourceType: "guide",
       resourceId: guide._id,
       details: updateData,
       ipAddress,
@@ -304,7 +348,15 @@ class GuideService {
   /**
    * Admin: Verify guide documents
    */
-  async verifyGuideDocuments(guideId, documentId, status, note, adminId, ipAddress, userAgent) {
+  async verifyGuideDocuments(
+    guideId,
+    documentId,
+    status,
+    note,
+    adminId,
+    ipAddress,
+    userAgent
+  ) {
     const guide = await guideRepository.findById(guideId);
     if (!guide) {
       throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
@@ -319,14 +371,22 @@ class GuideService {
     document.status = status;
     document.note = note;
 
-    const updatedGuide = await guideRepository.updateDocument(guideId, documentId, document);
+    const updatedGuide = await guideRepository.updateDocument(
+      guideId,
+      documentId,
+      document
+    );
 
     // Update guide verification flags
     const hasApprovedIdDoc = updatedGuide.documents.some(
-      doc => doc.type === DOCUMENT_TYPES.ID_DOCUMENT && doc.status === DOCUMENT_STATUS.APPROVED
+      (doc) =>
+        doc.type === DOCUMENT_TYPES.ID_DOCUMENT &&
+        doc.status === DOCUMENT_STATUS.APPROVED
     );
     const hasApprovedTourismCard = updatedGuide.documents.some(
-      doc => doc.type === DOCUMENT_TYPES.TOURISM_CARD && doc.status === DOCUMENT_STATUS.APPROVED
+      (doc) =>
+        doc.type === DOCUMENT_TYPES.TOURISM_CARD &&
+        doc.status === DOCUMENT_STATUS.APPROVED
     );
 
     await guideRepository.findByIdAndUpdate(guideId, {
@@ -335,14 +395,15 @@ class GuideService {
     });
 
     // Log audit
-    const action = status === DOCUMENT_STATUS.APPROVED
-      ? AUDIT_ACTIONS.ADMIN_APPROVE_DOCUMENT
-      : AUDIT_ACTIONS.ADMIN_REJECT_DOCUMENT;
+    const action =
+      status === DOCUMENT_STATUS.APPROVED
+        ? AUDIT_ACTIONS.ADMIN_APPROVE_DOCUMENT
+        : AUDIT_ACTIONS.ADMIN_REJECT_DOCUMENT;
 
     await logAudit({
       userId: adminId,
       action,
-      resourceType: 'document',
+      resourceType: "document",
       resourceId: guideId,
       details: { documentId, documentType: document.type, status, note },
       ipAddress,
@@ -351,7 +412,12 @@ class GuideService {
 
     // Notify guide
     const user = await userRepository.findById(guide.user._id || guide.user);
-    await notificationService.notifyGuideDocumentStatus(user, document, status, note);
+    await notificationService.notifyGuideDocumentStatus(
+      user,
+      document,
+      status,
+      note
+    );
 
     return {
       message: `Document ${status}`,
@@ -363,17 +429,24 @@ class GuideService {
    * Admin: Get all pending guides
    */
   async getPendingGuides(options) {
-    return await guideRepository.findAll(
-      { isVerified: false },
-      options
-    );
+    return await guideRepository.findAll({ isVerified: false }, options);
   }
 
   /**
    * Register or update guide profile (idempotent for Task 2)
    */
   async registerOrUpdateProfile(userId, profileData) {
-    const { province, provinces, name, slug, languages, pricePerHour, bio, avatar, location } = profileData;
+    const {
+      province,
+      provinces,
+      name,
+      slug,
+      languages,
+      pricePerHour,
+      bio,
+      avatar,
+      location,
+    } = profileData;
 
     // Validate user exists
     const user = await userRepository.findById(userId);
@@ -386,7 +459,8 @@ class GuideService {
     const guideData = {
       user: userId,
       name: guideName,
-      slug: slug || (guideName ? guideName.toLowerCase().replace(/\s+/g, '-') : ''),
+      slug:
+        slug || (guideName ? guideName.toLowerCase().replace(/\s+/g, "-") : ""),
       languages: Array.isArray(languages) ? languages : [languages],
       pricePerHour: Number(pricePerHour),
       bio,
@@ -395,13 +469,14 @@ class GuideService {
     // Handle provinces
     if (provinces && Array.isArray(provinces)) {
       // Filter for valid ObjectIds only
-      guideData.provinces = provinces.filter(id =>
-        id && typeof id === 'string' && mongoose.Types.ObjectId.isValid(id)
+      guideData.provinces = provinces.filter(
+        (id) =>
+          id && typeof id === "string" && mongoose.Types.ObjectId.isValid(id)
       );
     }
 
     // Handle legacy province field
-    if (province && typeof province === 'string' && province.length > 0) {
+    if (province && typeof province === "string" && province.length > 0) {
       if (mongoose.Types.ObjectId.isValid(province)) {
         guideData.province = province;
         // Ensure it's in the array
@@ -418,7 +493,7 @@ class GuideService {
     if (avatar) guideData.avatar = avatar;
     if (location && location.coordinates) {
       guideData.location = {
-        type: 'Point',
+        type: "Point",
         coordinates: location.coordinates,
       };
     }
@@ -429,10 +504,10 @@ class GuideService {
       return {
         success: true,
         data: guide,
-        message: 'Guide profile saved successfully',
+        message: "Guide profile saved successfully",
       };
     } catch (error) {
-      console.error('Error in registerOrUpdateProfile:', error);
+      console.error("Error in registerOrUpdateProfile:", error);
       throw error;
     }
   }
@@ -442,24 +517,35 @@ class GuideService {
    */
   async listGuidesByProvince(provinceSlug, filters = {}) {
     // Import province repository to get province by slug
-    const { default: provinceRepository } = await import('../repositories/provinceRepository.js');
+    const { default: provinceRepository } = await import(
+      "../repositories/provinceRepository.js"
+    );
 
     const province = await provinceRepository.findBySlug(provinceSlug);
     if (!province) {
-      throw new Error('Province not found');
+      throw new Error("Province not found");
     }
 
-    const { language, maxPrice, verified, page = 1, limit = 20, near, radius, sort = 'rating' } = filters;
+    const {
+      language,
+      maxPrice,
+      verified,
+      page = 1,
+      limit = 20,
+      near,
+      radius,
+      sort = "rating",
+    } = filters;
 
     const skip = (page - 1) * limit;
     const options = { skip, limit };
 
     // Parse sort
-    if (sort === 'rating') {
+    if (sort === "rating") {
       options.sort = { rating: -1, ratingCount: -1 };
-    } else if (sort === 'price') {
+    } else if (sort === "price") {
       options.sort = { pricePerHour: 1 };
-    } else if (sort === 'distance' && near) {
+    } else if (sort === "distance" && near) {
       // Distance sorting is handled by $nearSphere
       options.sort = {};
     } else {
@@ -469,14 +555,15 @@ class GuideService {
     const queryFilters = {};
     if (language) queryFilters.language = language;
     if (maxPrice) queryFilters.maxPrice = Number(maxPrice);
-    if (verified !== undefined) queryFilters.verified = verified === 'true' || verified === true;
+    if (verified !== undefined)
+      queryFilters.verified = verified === "true" || verified === true;
 
     let guides;
     let total;
 
     // If near filter is provided, use geospatial query
     if (near && radius) {
-      const [lat, lng] = near.split(',').map(Number);
+      const [lat, lng] = near.split(",").map(Number);
       const maxDistance = Number(radius) || 10000; // default 10km
 
       guides = await guideRepository.searchNear(
@@ -488,10 +575,14 @@ class GuideService {
 
       total = guides.length; // Approximation for geo queries
     } else {
-      guides = await guideRepository.findByProvince(province._id, queryFilters, options);
+      guides = await guideRepository.findByProvince(
+        province._id,
+        queryFilters,
+        options
+      );
       total = await guideRepository.countDocuments({
         province: province._id,
-        ...queryFilters
+        ...queryFilters,
       });
     }
 
@@ -543,24 +634,30 @@ class GuideService {
     }
 
     // Verify ownership
-    if (guide.user._id.toString() !== userId.toString() && guide.user.toString() !== userId.toString()) {
-      throw new Error('Not authorized to upload documents for this guide');
+    if (
+      guide.user._id.toString() !== userId.toString() &&
+      guide.user.toString() !== userId.toString()
+    ) {
+      throw new Error("Not authorized to upload documents for this guide");
     }
 
     const documentData = {
       url: fileMeta.url,
       publicId: fileMeta.publicId,
-      type: fileMeta.type || 'other',
-      status: 'pending',
+      type: fileMeta.type || "other",
+      status: "pending",
       uploadedAt: new Date(),
     };
 
-    const updatedGuide = await guideRepository.addDocument(guideId, documentData);
+    const updatedGuide = await guideRepository.addDocument(
+      guideId,
+      documentData
+    );
 
     return {
       success: true,
       data: updatedGuide,
-      message: 'Document uploaded successfully',
+      message: "Document uploaded successfully",
     };
   }
 
@@ -579,12 +676,108 @@ class GuideService {
     }
 
     document.status = status;
-    const updatedGuide = await guideRepository.updateDocument(guideId, documentId, document);
+    const updatedGuide = await guideRepository.updateDocument(
+      guideId,
+      documentId,
+      document
+    );
 
     return {
       success: true,
       data: updatedGuide,
       message: `Document ${status}`,
+    };
+  }
+
+  /**
+   * Upload gallery images for guide
+   */
+  async uploadGalleryImages(userId, files, ipAddress, userAgent) {
+    const guide = await guideRepository.findByUserId(userId);
+    if (!guide) {
+      throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
+    }
+
+    if (!files || files.length === 0) {
+      throw new Error("No images provided");
+    }
+
+    const galleryImages = [];
+    const galleryFolder = `${CLOUDINARY_FOLDERS.GUIDES}/${userId}/gallery`;
+
+    // Upload each image to Cloudinary
+    for (const file of files) {
+      const upload = await cloudinaryService.uploadFile(
+        file.path,
+        galleryFolder
+      );
+      galleryImages.push({
+        url: upload.url,
+        publicId: upload.publicId,
+        uploadedAt: new Date(),
+      });
+    }
+
+    // Add images to guide's gallery
+    const updatedGuide = await guideRepository.addGalleryImages(
+      guide._id,
+      galleryImages
+    );
+
+    // Log audit
+    await logAudit({
+      userId,
+      action: AUDIT_ACTIONS.UPDATE_PROFILE,
+      resourceType: "guide",
+      resourceId: guide._id,
+      details: { galleryImagesAdded: galleryImages.length },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      message: `${galleryImages.length} image(s) uploaded successfully`,
+      data: updatedGuide,
+    };
+  }
+
+  /**
+   * Delete gallery image
+   */
+  async deleteGalleryImage(userId, imageId, ipAddress, userAgent) {
+    const guide = await guideRepository.findByUserId(userId);
+    if (!guide) {
+      throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
+    }
+
+    const image = guide.gallery.id(imageId);
+    if (!image) {
+      throw new Error("Gallery image not found");
+    }
+
+    // Delete from Cloudinary
+    await cloudinaryService.deleteFile(image.publicId);
+
+    // Remove from guide's gallery
+    const updatedGuide = await guideRepository.removeGalleryImage(
+      guide._id,
+      imageId
+    );
+
+    // Log audit
+    await logAudit({
+      userId,
+      action: AUDIT_ACTIONS.UPDATE_PROFILE,
+      resourceType: "guide",
+      resourceId: guide._id,
+      details: { galleryImageDeleted: imageId },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      message: "Gallery image deleted successfully",
+      data: updatedGuide,
     };
   }
 }

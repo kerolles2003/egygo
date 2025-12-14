@@ -105,7 +105,7 @@ router.post('/register', authLimiter, validate(validateRegistration), authContro
  *       400:
  *         description: Invalid OTP
  */
-router.post('/verify-otp', otpLimiter, validate(validateOTP), authController.verifyOTP);
+router.post('/verify-otp', validate(validateOTP), authController.verifyOTP);
 
 /**
  * @swagger

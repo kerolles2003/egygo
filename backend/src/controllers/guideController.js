@@ -522,3 +522,52 @@ export const getOwnProfile = asyncHandler(async (req, res) => {
     data: guide,
   });
 });
+
+/**
+ * Upload gallery images
+ * POST /api/guide/gallery
+ */
+export const uploadGalleryImages = asyncHandler(async (req, res) => {
+  const ipAddress = getIpAddress(req);
+  const userAgent = getUserAgent(req);
+
+  if (!req.files || req.files.length === 0) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: "No images provided",
+    });
+  }
+
+  const result = await guideService.uploadGalleryImages(
+    req.userId,
+    req.files,
+    ipAddress,
+    userAgent
+  );
+
+  res.status(HTTP_STATUS.CREATED).json({
+    success: true,
+    ...result,
+  });
+});
+
+/**
+ * Delete gallery image
+ * DELETE /api/guide/gallery/:imageId
+ */
+export const deleteGalleryImage = asyncHandler(async (req, res) => {
+  const ipAddress = getIpAddress(req);
+  const userAgent = getUserAgent(req);
+
+  const result = await guideService.deleteGalleryImage(
+    req.userId,
+    req.params.imageId,
+    ipAddress,
+    userAgent
+  );
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    ...result,
+  });
+});

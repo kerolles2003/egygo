@@ -1,10 +1,18 @@
-import express from 'express';
-import * as guideController from '../controllers/guideController.js';
-import { authenticate } from '../middlewares/authMiddleware.js';
-import { requireGuide } from '../middlewares/roleMiddleware.js';
-import { uploadGuideDocuments, uploadSingleDocument, handleMulterError } from '../middlewares/uploadMiddleware.js';
-import { validate } from '../middlewares/validateMiddleware.js';
-import { validateGuideProfile, validateTripProposal } from '../utils/validators.js';
+import express from "express";
+import * as guideController from "../controllers/guideController.js";
+import { authenticate } from "../middlewares/authMiddleware.js";
+import { requireGuide } from "../middlewares/roleMiddleware.js";
+import {
+  uploadGuideDocuments,
+  uploadSingleDocument,
+  uploadGalleryImages,
+  handleMulterError,
+} from "../middlewares/uploadMiddleware.js";
+import { validate } from "../middlewares/validateMiddleware.js";
+import {
+  validateGuideProfile,
+  validateTripProposal,
+} from "../utils/validators.js";
 
 const router = express.Router();
 
@@ -75,7 +83,12 @@ const router = express.Router();
 router.use(authenticate);
 
 // Apply as guide (doesn't require guide role - for tourists applying)
-router.post('/apply', uploadGuideDocuments, handleMulterError, guideController.applyAsGuide);
+router.post(
+  "/apply",
+  uploadGuideDocuments,
+  handleMulterError,
+  guideController.applyAsGuide
+);
 
 // Guide-specific routes
 router.use(requireGuide);
@@ -121,8 +134,12 @@ router.use(requireGuide);
  */
 
 // Profile
-router.get('/profile', guideController.getProfile);
-router.put('/profile', validate(validateGuideProfile), guideController.updateProfile);
+router.get("/profile", guideController.getProfile);
+router.put(
+  "/profile",
+  validate(validateGuideProfile),
+  guideController.updateProfile
+);
 
 /**
  * @swagger
@@ -179,9 +196,14 @@ router.put('/profile', validate(validateGuideProfile), guideController.updatePro
  */
 
 // Documents
-router.get('/documents', guideController.getDocuments);
-router.post('/documents', uploadSingleDocument, handleMulterError, guideController.uploadDocument);
-router.delete('/documents/:documentId', guideController.deleteDocument);
+router.get("/documents", guideController.getDocuments);
+router.post(
+  "/documents",
+  uploadSingleDocument,
+  handleMulterError,
+  guideController.uploadDocument
+);
+router.delete("/documents/:documentId", guideController.deleteDocument);
 
 /**
  * @swagger
@@ -235,13 +257,26 @@ router.delete('/documents/:documentId', guideController.deleteDocument);
  */
 
 // Trips
-router.get('/trips', guideController.getTrips);
-router.get('/trips/:id', guideController.getTrip);
-router.put('/trips/:id/accept', guideController.acceptTrip);
-router.put('/trips/:id/reject', guideController.rejectTrip);
-router.put('/trips/:id/complete', guideController.completeTrip);
-router.put('/trips/:id/cancel', guideController.cancelTrip);
-router.put('/trips/:id/propose-change', validate(validateTripProposal), guideController.proposeChange);
-router.get('/calls/incoming', guideController.getIncomingCalls);
+router.get("/trips", guideController.getTrips);
+router.get("/trips/:id", guideController.getTrip);
+router.put("/trips/:id/accept", guideController.acceptTrip);
+router.put("/trips/:id/reject", guideController.rejectTrip);
+router.put("/trips/:id/complete", guideController.completeTrip);
+router.put("/trips/:id/cancel", guideController.cancelTrip);
+router.put(
+  "/trips/:id/propose-change",
+  validate(validateTripProposal),
+  guideController.proposeChange
+);
+router.get("/calls/incoming", guideController.getIncomingCalls);
+
+// Gallery routes
+router.post(
+  "/gallery",
+  uploadGalleryImages,
+  handleMulterError,
+  guideController.uploadGalleryImages
+);
+router.delete("/gallery/:imageId", guideController.deleteGalleryImage);
 
 export default router;

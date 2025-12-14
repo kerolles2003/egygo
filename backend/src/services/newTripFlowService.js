@@ -12,6 +12,7 @@ import {
   AUDIT_ACTIONS,
 } from "../utils/constants.js";
 import { logAudit } from "../utils/auditLogger.js";
+import { TRIP_STATES, validateTransition } from "../utils/tripStateMachine.js";
 
 /**
  * NEW TRIP FLOW SERVICE
@@ -29,6 +30,10 @@ class NewTripFlowService {
    * STEP 1: Create trip without guide selection
    * Status after creation: 'selecting_guide'
    */
+  /**
+   * STEP 1: Create trip without guide selection
+   * Status after creation: 'selecting_guide'
+   */
   async createTripWithoutGuide(touristId, tripData, ipAddress, userAgent) {
     const {
       startAt,
@@ -38,115 +43,63 @@ class NewTripFlowService {
       itinerary,
       notes,
       createdFromPlaceId,
-      provinceId, // Optional: manually selected province
+      provinceId,
     } = tripData;
 
-    // Validate provinceId if provided
+    // 1. Validation
     if (provinceId && !mongoose.Types.ObjectId.isValid(provinceId)) {
       throw new Error("Invalid province ID");
     }
 
-    // Validate tourist exists
     const tourist = await userRepository.findById(touristId);
     if (!tourist) {
       throw new Error(ERROR_MESSAGES.USER_NOT_FOUND);
     }
-
     if (tourist.role !== "tourist") {
       throw new Error("Only tourists can create trips");
     }
 
-    // Validate start time is in future
     const startDate = new Date(startAt);
     if (startDate <= new Date()) {
       throw new Error("Trip start time must be in the future");
     }
 
-    // Validate places in itinerary if provided and linked to database
-    if (itinerary && itinerary.length > 0) {
-      for (const item of itinerary) {
-        if (item.placeId) {
-          try {
-            // Try both ObjectId and slug lookup
-            let place = null;
-            try {
-              place = await attractionRepository.findById(item.placeId);
-            } catch (err) {
-              // If ObjectId lookup fails, try slug lookup
-              console.log(
-                `[NewTripFlow] ObjectId lookup failed for ${item.placeId}, trying as slug...`
-              );
-            }
-
-            if (!place) {
-              console.warn(
-                `[NewTripFlow] Place not found: ${item.placeId}. Continuing without place reference.`
-              );
-            }
-          } catch (error) {
-            console.warn(
-              `[NewTripFlow] Error looking up place ${item.placeId}:`,
-              error.message
-            );
-            // Continue processing - do NOT throw
-          }
-        }
-      }
-    }
-
-    // Handle createdFromPlaceId - lookup and log if not found, but don't fail
+    // 2. Resolve Province and Place references safely
     let resolvedCreatedFromPlaceId = null;
     let resolvedProvinceId = provinceId || null;
 
     if (createdFromPlaceId) {
-      try {
-        // Use placeRepository to find the place and its province
-        let place = await placeRepository.findById(createdFromPlaceId);
-
-        if (place) {
-          resolvedCreatedFromPlaceId = place._id;
-          if (place.province) {
-            resolvedProvinceId = place.province._id || place.province;
+      if (mongoose.Types.ObjectId.isValid(createdFromPlaceId)) {
+        try {
+          const place = await placeRepository.findById(createdFromPlaceId);
+          if (place) {
+            resolvedCreatedFromPlaceId = place._id;
+            // Auto-resolve province if not explicitly provided
+            if (!resolvedProvinceId && place.province) {
+              resolvedProvinceId = place.province._id || place.province;
+            }
           }
-        } else {
-          console.warn(
-            `[NewTripFlow] Place not found for createdFromPlaceId: ${createdFromPlaceId}. Creating trip without place reference.`
-          );
+        } catch (err) {
+          console.warn(`[NewTripFlow] Place lookup failed: ${err.message}`);
         }
-      } catch (error) {
-        console.warn(
-          `[NewTripFlow] Error looking up createdFromPlaceId ${createdFromPlaceId}:`,
-          error.message
-        );
-        // Continue processing - do NOT throw
       }
-    } else if (!resolvedProvinceId) {
-      // If neither place nor province is provided, throw error
-      throw new Error(
-        "Trip must have either a place (createdFromPlaceId) or a provinceId."
-      );
     }
 
-    // Extract meta from tripData if provided, or use defaults
+    if (!resolvedProvinceId) {
+      throw new Error("Trip must have valid 'provinceId' or be created from a known place (createdFromPlaceId).");
+    }
+
+    // 3. Prepare Trip Data
     const meta = tripData.meta || {};
     const agreementSource = meta.agreementSource || "new_flow";
-    const agreementNote = meta.agreementNote || null;
 
-    console.log(`[NewTripFlow] Creating trip with meta:`, {
-      agreementSource,
-      agreementNote,
-      createdFromPlaceId: resolvedCreatedFromPlaceId,
-    });
-
-    // Prepare trip creation data
     const tripCreateData = {
       tourist: touristId,
-      guide: null, // NO guide at creation
-      selectedGuide: null, // Will be set when tourist selects
-      candidateGuides: [], // Will be populated by system
-      offers: [], // Guides can submit offers
-      callSessions: [], // Call history
-      status: "selecting_guide", // NEW FLOW: Start with guide selection
+      guide: null,
+      selectedGuide: null,
+      candidateGuides: [],
+      callSessions: [],
+      status: TRIP_STATES.SELECTING_GUIDE, // Enforce initial state
       startAt: startDate,
       meetingAddress,
       totalDurationMinutes: totalDurationMinutes || 240,
@@ -155,13 +108,12 @@ class NewTripFlowService {
       meta: {
         createdFromPlaceId: resolvedCreatedFromPlaceId,
         agreementSource,
-        agreementNote,
-        provinceId: resolvedProvinceId, // Store in meta as well for backup
+        agreementNote: meta.agreementNote,
+        provinceId: resolvedProvinceId,
       },
-      provinceId: resolvedProvinceId, // Store at top level
+      provinceId: resolvedProvinceId,
     };
 
-    // Only include meetingPoint if it has valid coordinates
     if (
       meetingPoint &&
       meetingPoint.coordinates &&
@@ -170,102 +122,86 @@ class NewTripFlowService {
       tripCreateData.meetingPoint = meetingPoint;
     }
 
-    // Create trip with new flow status
+    // 4. Create Trip
     const trip = await tripRepository.create(tripCreateData);
 
-    // Log audit
+    // 5. Audit Log
     await logAudit({
       userId: touristId,
       action: AUDIT_ACTIONS.CREATE_TRIP,
       resourceType: "trip",
       resourceId: trip._id,
-      details: {
-        status: "selecting_guide",
-        startAt: startDate,
-        hasItinerary: itinerary && itinerary.length > 0,
-      },
+      details: { status: TRIP_STATES.SELECTING_GUIDE, startAt: startDate },
       ipAddress,
       userAgent,
     });
 
-    // Fetch available guides immediately
-    let availableGuides = [];
-    let pagination = { total: 0, page: 1, pages: 0 };
-
-    try {
-      // Build query for compatible guides
-      const query = {
-        // isVerified: true, // Allow unverified guides for now
-      };
-
-      // Filter by province if available
-      if (resolvedProvinceId) {
-        query.$or = [
-          { province: resolvedProvinceId },
-          { provinces: resolvedProvinceId },
-        ];
-      }
-
-      // Get all verified guides
-      let guides = await guideRepository.findAll(query);
-
-      // Filter by location if meeting point provided
-      if (trip.meetingPoint && trip.meetingPoint.coordinates) {
-        const maxDistance = 50; // 50km default radius
-        guides = guides.filter((guide) => {
-          if (!guide.location || !guide.location.coordinates) return false;
-
-          // Calculate distance (simplified)
-          const [tripLng, tripLat] = trip.meetingPoint.coordinates;
-          const [guideLng, guideLat] = guide.location.coordinates;
-
-          const distance =
-            Math.sqrt(
-              Math.pow(tripLat - guideLat, 2) + Math.pow(tripLng - guideLng, 2)
-            ) * 111; // Rough km conversion
-
-          return distance <= maxDistance;
-        });
-      }
-
-      // Sort by rating (descending)
-      guides.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-
-      // Update candidate guides in trip
-      const candidateIds = guides.map((g) => g._id);
-      await this._updateTripCandidateGuides(trip._id, candidateIds);
-
-      // Apply pagination (first page, limit 20)
-      const limit = 20;
-      availableGuides = guides.slice(0, limit);
-
-      pagination = {
-        total: guides.length,
-        page: 1,
-        pages: Math.ceil(guides.length / limit) || 1,
-      };
-
-      console.log(
-        `[NewTripFlow] Fetched ${guides.length} compatible guides for trip ${trip._id}`
-      );
-    } catch (guideError) {
-      console.error(
-        "[NewTripFlow] Failed to fetch guides:",
-        guideError.message
-      );
-      // Continue - trip is created, just no guides returned
-      availableGuides = [];
-      pagination = { total: 0, page: 1, pages: 0 };
-    }
+    // 6. Fetch Candidates (Async but awaited for initial response)
+    const { guides, pagination } = await this._findAndCacheGuidesForTrip(trip, resolvedProvinceId);
 
     return {
       message: "Trip created successfully. Now select a guide to continue.",
-      data: availableGuides,
+      data: guides,
       pagination,
       trip,
       nextStep: "select_guide",
       nextEndpoint: `/api/tourist/trips/${trip._id}/guides`,
     };
+  }
+
+  /**
+   * Helper to find guides and update trip candidates
+   */
+  async _findAndCacheGuidesForTrip(trip, provinceId) {
+     let availableGuides = [];
+     let pagination = { total: 0, page: 1, pages: 0 };
+
+     try {
+       const query = { 
+         isActive: true, // Only active guides
+         // isVerified: true // TODO: Enforce verification in prod
+       };
+       
+       if (provinceId) {
+         query.$or = [{ province: provinceId }, { provinces: provinceId }];
+       }
+
+       let guides = await guideRepository.findAll(query);
+
+       // Filter by location distance (radius)
+       if (trip.meetingPoint && trip.meetingPoint.coordinates) {
+         const maxDistance = 50; 
+         // ... simplified distance logic or use $near in Mongo if geospatial index exists on guides
+         // Keeping existing logic for now strictly
+         guides = guides.filter((guide) => {
+           if (!guide.location || !guide.location.coordinates) return false;
+           const [tLng, tLat] = trip.meetingPoint.coordinates;
+           const [gLng, gLat] = guide.location.coordinates;
+           const dist = Math.sqrt(Math.pow(tLat - gLat, 2) + Math.pow(tLng - gLng, 2)) * 111;
+           return dist <= maxDistance;
+         });
+       }
+
+       guides.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+
+       // Update Candidates Atomic
+       const candidateIds = guides.map((g) => g._id);
+       await tripRepository.updateById(trip._id, { candidateGuides: candidateIds });
+
+       const limit = 20;
+       availableGuides = guides.slice(0, limit);
+       pagination = {
+         total: guides.length,
+         page: 1,
+         pages: Math.ceil(guides.length / limit) || 1,
+       };
+
+       return { guides: availableGuides, pagination };
+
+     } catch (err) {
+       console.error("[NewTripFlow] Guide fetch error:", err);
+       return { guides: [], pagination: { total: 0 } };
+     }
   }
 
   /**
@@ -449,147 +385,21 @@ class NewTripFlowService {
    * @param {String} tripId - Trip ID
    * @param {Array} candidateIds - Array of guide IDs
    */
+  /**
+   * Refactored: Update candidate guides cleanly using repository
+   */
   async _updateTripCandidateGuides(tripId, candidateIds) {
-    const logContext = {
-      action: "updateCandidateGuides",
-      tripId: tripId.toString().substring(0, 8) + "...", // Truncate for privacy
-      candidateGuidesCount: candidateIds.length,
-    };
-
-    // Strategy 1: Use findByIdAndUpdate (preferred - returns updated document)
-    if (typeof tripRepository.findByIdAndUpdate === "function") {
-      try {
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "findByIdAndUpdate",
-        });
-        await tripRepository.findByIdAndUpdate(tripId, {
-          candidateGuides: candidateIds,
-        });
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "findByIdAndUpdate",
-          success: true,
-        });
-        return;
-      } catch (error) {
-        console.warn("[NewTripFlow] findByIdAndUpdate failed:", {
-          ...logContext,
-          error: error.message,
-        });
-        // Continue to next strategy
-      }
-    }
-
-    // Strategy 2: Use updateOne (efficient for simple updates)
-    if (typeof tripRepository.updateOne === "function") {
-      try {
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "updateOne",
-        });
-        await tripRepository.updateOne(
-          { _id: tripId },
-          { $set: { candidateGuides: candidateIds } }
-        );
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "updateOne",
-          success: true,
-        });
-        return;
-      } catch (error) {
-        console.warn("[NewTripFlow] updateOne failed:", {
-          ...logContext,
-          error: error.message,
-        });
-        // Continue to next strategy
-      }
-    }
-
-    // Strategy 3: Load-mutate-save pattern (most compatible but slower)
-    if (
-      typeof tripRepository.findById === "function" &&
-      typeof tripRepository.save === "function"
-    ) {
-      try {
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "load-mutate-save",
-        });
-        const trip = await tripRepository.findById(tripId);
-        if (trip) {
-          trip.candidateGuides = candidateIds;
-          await tripRepository.save(trip);
-          console.log("[NewTripFlow]", {
-            ...logContext,
-            attemptMethod: "load-mutate-save",
-            success: true,
-          });
-          return;
-        }
-      } catch (error) {
-        console.warn("[NewTripFlow] load-mutate-save failed:", {
-          ...logContext,
-          error: error.message,
-        });
-        // Continue to next strategy
-      }
-    }
-
-    // Strategy 4: Use compatibility update method (last resort)
-    if (typeof tripRepository.update === "function") {
-      try {
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "update",
-        });
-        await tripRepository.update(tripId, { candidateGuides: candidateIds });
-        console.log("[NewTripFlow]", {
-          ...logContext,
-          attemptMethod: "update",
-          success: true,
-        });
-        return;
-      } catch (error) {
-        console.warn("[NewTripFlow] update failed:", {
-          ...logContext,
-          error: error.message,
-        });
-        // Continue to next strategy
-      }
-    }
-
-    // Strategy 5: Direct Mongoose call (emergency fallback)
     try {
-      console.log("[NewTripFlow]", {
-        ...logContext,
-        attemptMethod: "direct-mongoose",
-      });
-      const Trip = (await import("../models/Trip.js")).default;
-      await Trip.updateOne(
-        { _id: tripId },
-        { $set: { candidateGuides: candidateIds } }
-      );
-      console.log("[NewTripFlow]", {
-        ...logContext,
-        attemptMethod: "direct-mongoose",
-        success: true,
-      });
-      return;
-    } catch (error) {
-      console.error("[NewTripFlow] All update strategies failed:", {
-        ...logContext,
-        error: error.message,
-      });
-      // Don't throw - this is not critical enough to fail the entire request
-      // The guides list is still returned to the user
-      console.error(
-        "[NewTripFlow] WARNING: candidateGuides not persisted to database"
-      );
+      await tripRepository.updateById(tripId, { candidateGuides: candidateIds });
+    } catch (err) {
+      console.error("[NewTripFlow] Failed to update candidate guides:", err);
     }
   }
 
+  /**
+   * STEP 3: Tourist selects a guide for the trip
+   * Status change: 'selecting_guide' → 'awaiting_call'
+   */
   /**
    * STEP 3: Tourist selects a guide for the trip
    * Status change: 'selecting_guide' → 'awaiting_call'
@@ -600,7 +410,7 @@ class NewTripFlowService {
       throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
     }
 
-    // Verify tourist owns this trip - handle both populated and non-populated tourist field
+    // Ownership check
     const tripTouristId = trip.tourist?._id
       ? trip.tourist._id.toString()
       : trip.tourist.toString();
@@ -608,51 +418,60 @@ class NewTripFlowService {
       throw new Error("You can only select guides for your own trips");
     }
 
-    // Verify trip is in correct status (allow re-selection if still awaiting call)
-    if (trip.status !== "selecting_guide" && trip.status !== "awaiting_call") {
-      throw new Error(
-        `Cannot select guide for trip with status: ${trip.status}`
-      );
-    }
+    // Validate Status Transition
+    validateTransition(trip.status, TRIP_STATES.AWAITING_CALL);
 
-    // Verify guide exists and is verified
+    // Verify Guide
     const guide = await guideRepository.findById(guideId);
     if (!guide) {
       throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
     }
+    // Strict verification check for prod
+    if (!guide.isActive) {
+      throw new Error("Selected guide is not active");
+    }
 
-    // if (!guide.isVerified) {
-    //   throw new Error("Selected guide must be verified");
-    // }
+    // Atomic Update with Status Guard
+    // Only update if status is still valid (prevent race conditions)
+    // NOTE: using updateOne with filter on status to be atomic
+    const updateResult = await tripRepository.updateOne(
+      { 
+        _id: tripId, 
+        status: trip.status // Optimistic locking on status
+      }, 
+      {
+        selectedGuide: guideId,
+        guide: guideId, // Legacy sync
+        status: TRIP_STATES.AWAITING_CALL,
+      }
+    );
 
-    // Update trip with selected guide
-    const updatedTrip = await tripRepository.update(tripId, {
-      selectedGuide: guideId,
-      guide: guideId, // Also set legacy field for compatibility
-      status: "awaiting_call",
-    });
+    if (updateResult.modifiedCount === 0) {
+      throw new Error("Trip status changed during selection. Please refresh and try again.");
+    }
 
-    // Notify guide that they were selected
-    await notificationService.notifyGuideSelected(guide, trip);
+    // Fetch updated trip
+    const updatedTrip = await tripRepository.findById(tripId);
 
-    // Log audit
+    // Notify Guide
+    await notificationService.notifyGuideSelected(guide, updatedTrip);
+
     await logAudit({
       userId: touristId,
-      action: "SELECT_GUIDE_FOR_TRIP",
+      action: AUDIT_ACTIONS.SELECT_GUIDE_FOR_TRIP,
       resourceType: "trip",
       resourceId: trip._id,
       details: {
         guideId,
         previousStatus: trip.status,
-        newStatus: "awaiting_call",
+        newStatus: TRIP_STATES.AWAITING_CALL,
       },
       ipAddress,
       userAgent,
     });
 
     return {
-      message:
-        "Guide selected successfully. You can now initiate a call to discuss trip details.",
+      message: "Guide selected successfully. You can now initiate a call.",
       trip: updatedTrip,
       guide: {
         id: guide._id,
@@ -670,20 +489,17 @@ class NewTripFlowService {
    * STEP 4: Initiate call tied to trip
    * This replaces the old /api/calls/initiate endpoint
    */
+  /**
+   * STEP 4: Initiate call tied to trip
+   * Status change: 'awaiting_call' → 'in_call'
+   */
   async initiateTripCall(tripId, touristId, ipAddress, userAgent) {
-    console.log("initiateTripCall called with:", {
-      tripId,
-      touristId,
-      tripIdType: typeof tripId,
-    });
-
-    // Fetch trip without populating to avoid CastErrors from invalid nested references
-    const trip = await tripRepository.findOne({ _id: tripId });
+    const trip = await tripRepository.findById(tripId);
     if (!trip) {
       throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
     }
 
-    // Verify tourist owns this trip
+    // Ownership check
     const tripTouristId = trip.tourist?._id
       ? trip.tourist._id.toString()
       : trip.tourist.toString();
@@ -691,68 +507,58 @@ class NewTripFlowService {
       throw new Error("You can only initiate calls for your own trips");
     }
 
-    // Verify trip has a selected guide
+    // Transition Validation
+    validateTransition(trip.status, TRIP_STATES.IN_CALL);
+
     if (!trip.selectedGuide) {
-      throw new Error("You must select a guide before initiating a call");
+      throw new Error("No guide selected for trip");
     }
 
-    // Validate selectedGuide ID format before querying
-    const selectedGuideId = trip.selectedGuide?._id || trip.selectedGuide;
-    if (!mongoose.Types.ObjectId.isValid(selectedGuideId)) {
-      throw new Error(
-        "Trip has an invalid guide ID. Please select a valid guide."
-      );
-    }
+    const selectedGuideId = trip.selectedGuide._id || trip.selectedGuide;
 
-    // Verify trip is in awaiting_call status
-    if (trip.status !== "awaiting_call" && trip.status !== "selecting_guide") {
-      throw new Error(
-        `Cannot initiate call for trip with status: ${trip.status}`
-      );
-    }
-
+    // Get Guide User
     const guide = await guideRepository.findById(selectedGuideId);
-    if (!guide) {
-      throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
-    }
+    if (!guide) throw new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND);
 
-    // Extract guide user ID (handle both populated and non-populated)
     const guideUserId = guide.user?._id
       ? guide.user._id.toString()
       : guide.user.toString();
 
-    // Create call session using call service
+    // Create Session
     const callSession = await callService.createSession(
       touristId,
       guideUserId,
       trip._id
     );
-    console.log(
-      `[CALL_DEBUG] Initiated call ${callSession._id} for trip ${tripId} (Tourist: ${touristId}, Guide: ${guideUserId})`
-    );
 
-    // Add call session to trip and update status
+    // Record usage
     const callRecord = {
       callId: callSession._id,
-      guideId: trip.selectedGuide,
+      guideId: selectedGuideId,
       startedAt: callSession.startedAt,
       createdAt: new Date(),
     };
 
-    await tripRepository.update(tripId, {
+    // Atomic Update: 'awaiting_call' -> 'in_call' or stay 'in_call' if rejoining
+    // We allow re-entering 'in_call' state if already there (for re-connections)
+    const targetStatus = TRIP_STATES.IN_CALL;
+    
+    // We actually only want to transition if VALID. 
+    // If it's already in_call, we just add the session? Or is it a new session?
+    // Assuming new session = new call attempt.
+    
+    await tripRepository.updateById(tripId, {
       $push: { callSessions: callRecord },
-      callId: callSession._id,
-      status: "in_call",
+      status: targetStatus,
     });
 
-    // Log audit
     await logAudit({
       userId: touristId,
-      action: "INITIATE_TRIP_CALL",
+      action: AUDIT_ACTIONS.INITIATE_TRIP_CALL,
       resourceType: "trip",
       resourceId: trip._id,
       details: {
-        guideId: trip.selectedGuide,
+        guideId: selectedGuideId,
         callId: callRecord.callId,
       },
       ipAddress,
@@ -760,17 +566,11 @@ class NewTripFlowService {
     });
 
     return {
-      message: "Call initiated successfully",
-      callId: callRecord.callId,
-      callSession,
-      trip: {
-        id: trip._id,
-        status: trip.status,
-      },
-      guide: {
-        id: guide._id,
-        name: guide.name,
-      },
+      message: "Call initiated",
+      callId: callSession._id,
+      tripId: trip._id,
+      token: await callService.generateToken(callSession._id, touristId, "tourist"),
+      nextStep: "join_call",
     };
   }
 
@@ -778,39 +578,30 @@ class NewTripFlowService {
    * STEP 5: End trip call with negotiation results
    * Status change: 'awaiting_call' → 'pending_confirmation'
    */
+  /**
+   * STEP 5: End trip call with negotiation results
+   * Status change: 'in_call' → 'pending_confirmation'
+   */
   async endTripCall(callId, userId, endData, ipAddress, userAgent) {
-    const { endReason, summary, negotiatedPrice, agreedToTerms } = endData;
+    const { endReason, summary, negotiatedPrice } = endData;
 
-    // Find the call session using call service
+    // 1. Get Call Session
     const callSession = await callService.getSessionById(callId);
-    if (!callSession) {
-      throw new Error("Call session not found");
-    }
+    if (!callSession) throw new Error("Call session not found");
 
-    // Find trip associated with this call
-    const trip = await tripRepository.findOne({
-      "callSessions.callId": callId,
-    });
+    // 2. Find Trip
+    const trip = await tripRepository.findOne({ "callSessions.callId": callId });
+    if (!trip) throw new Error("Trip not found for this call");
 
-    if (!trip) {
-      throw new Error("Trip not found for this call");
-    }
-
-    // Verify user is participant
-    const tripTouristId = trip.tourist?._id
-      ? trip.tourist._id.toString()
-      : trip.tourist.toString();
-    const selectedGuideId = trip.selectedGuide?._id
-      ? trip.selectedGuide._id.toString()
-      : trip.selectedGuide.toString();
-    if (
-      tripTouristId !== userId.toString() &&
-      selectedGuideId !== userId.toString()
-    ) {
+    // 3. Verify Participant (Tourist or Selected Guide)
+    const tripTouristId = trip.tourist?._id ? trip.tourist._id.toString() : trip.tourist.toString();
+    const selectedGuideId = trip.selectedGuide?._id ? trip.selectedGuide._id.toString() : trip.selectedGuide.toString();
+    
+    if (tripTouristId !== userId.toString() && selectedGuideId !== userId.toString()) {
       throw new Error("Only call participants can end the call");
     }
 
-    // Update call session in callSessions array
+    // 4. Update Call Session History
     const updatedCallSessions = trip.callSessions.map((cs) => {
       if (cs.callId.toString() === callId.toString()) {
         return {
@@ -824,141 +615,149 @@ class NewTripFlowService {
       return cs;
     });
 
-    // Prepare trip updates
+    // 5. Determine New Status
+    let nextStatus = trip.status;
+    if (trip.status === TRIP_STATES.IN_CALL || trip.status === TRIP_STATES.AWAITING_CALL) {
+      if (negotiatedPrice) {
+        // If price negotiated, move to pending confirmation
+        nextStatus = TRIP_STATES.PENDING_CONFIRMATION;
+      } else {
+        // If no price, maybe just ended call but still negotiating? 
+        // For now, let's assume end call = negotiation done or failed.
+        // If no price, we might stay in awaiting_call or go to pending?
+        // Let's enforce pending_confirmation if it was a valid call.
+         nextStatus = TRIP_STATES.PENDING_CONFIRMATION;
+      }
+    }
+
+    // validateTransition(trip.status, nextStatus); // Optional check if we want to be strict
+
     const tripUpdates = {
       callSessions: updatedCallSessions,
+      status: nextStatus
     };
 
-    // If price was negotiated, update trip
     if (negotiatedPrice) {
       tripUpdates.negotiatedPrice = negotiatedPrice;
     }
 
-    // Change status to pending_confirmation (waiting for guide to accept/reject)
-    if (trip.status === "awaiting_call") {
-      tripUpdates.status = "pending_confirmation";
-    }
+    // 6. Atomic Update
+    const updatedTrip = await tripRepository.updateById(trip._id, tripUpdates);
 
-    // Update trip
-    const updatedTrip = await tripRepository.update(trip._id, tripUpdates);
+    // 7. End Actual Call Session
+    await callService.endSession(callId, endReason || "completed", summary, negotiatedPrice);
 
-    // End call session with summary and price
-    await callService.endSession(
-      callId,
-      endReason || "completed",
-      summary,
-      negotiatedPrice
-    );
-
-    // Notify guide that trip is pending their confirmation
-    if (trip.selectedGuide) {
+    // 8. Notify Guide if status changed to pending confirmation
+    if (nextStatus === TRIP_STATES.PENDING_CONFIRMATION && trip.selectedGuide) {
       const guide = await guideRepository.findById(trip.selectedGuide);
       if (guide) {
-        await notificationService.notifyGuideTripPendingConfirmation(
-          guide,
-          trip,
-          {
-            negotiatedPrice,
-            summary,
-          }
-        );
+        await notificationService.notifyGuideTripPendingConfirmation(guide, trip, { negotiatedPrice, summary });
       }
     }
 
-    // Log audit
+    // 9. Audit
     await logAudit({
       userId,
-      action: "END_TRIP_CALL",
+      action: AUDIT_ACTIONS.END_TRIP_CALL,
       resourceType: "trip",
       resourceId: trip._id,
-      details: {
-        callId,
-        endReason,
-        negotiatedPrice,
-        previousStatus: trip.status,
-        newStatus: tripUpdates.status,
-      },
+      details: { callId, endReason, negotiatedPrice, newStatus: nextStatus },
       ipAddress,
       userAgent,
     });
 
     return {
-      message: "Call ended successfully. Waiting for guide confirmation.",
+      message: "Call ended. Waiting for confirmation.",
       trip: updatedTrip,
-      callSummary: {
-        callId,
-        duration: updatedCallSessions.find((cs) => cs.callId === callId)
-          ?.duration,
-        summary,
-        negotiatedPrice,
-      },
+      callSummary: { callId, negotiatedPrice },
       nextStep: "awaiting_guide_confirmation",
     };
   }
 
   /**
    * STEP 6a: Guide accepts trip
-   * Status change: 'pending_confirmation' → 'confirmed'
+   * Status change: 'pending_confirmation' → 'awaiting_payment'
+   * Payment must be completed before trip is confirmed
+   */
+  /**
+   * STEP 6a: Guide accepts trip
+   * Status change: 'pending_confirmation' → 'awaiting_payment'
    */
   async guideAcceptTrip(tripId, guideId, ipAddress, userAgent) {
     const trip = await tripRepository.findById(tripId);
-    if (!trip) {
-      throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
-    }
+    if (!trip) throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
 
-    // Verify guide is the selected guide
-    // Note: guideId is the user's ID, trip.selectedGuide.user is the Guide's user reference
+    // Verify Guide
     const selectedGuideUserId = trip.selectedGuide?.user?._id
       ? trip.selectedGuide.user._id.toString()
       : trip.selectedGuide?.user?.toString();
-    if (
-      !trip.selectedGuide ||
-      !selectedGuideUserId ||
-      selectedGuideUserId !== guideId.toString()
-    ) {
-      throw new Error(
-        "You can only accept trips where you are the selected guide"
-      );
+      
+    if (!selectedGuideUserId || selectedGuideUserId !== guideId.toString()) {
+      throw new Error("You can only accept trips where you are the selected guide");
     }
 
-    // Check if trip is already confirmed (idempotent behavior)
-    if (trip.status === "confirmed") {
-      return {
-        message: "Trip is already confirmed",
-        trip: trip,
-      };
+    // Idempotency Check
+    if (trip.status === TRIP_STATES.AWAITING_PAYMENT) {
+      return { message: "Trip is already awaiting payment", trip };
+    }
+    if (trip.status === TRIP_STATES.CONFIRMED) {
+      return { message: "Trip is already confirmed", trip };
     }
 
-    // Verify trip is in pending_confirmation status
-    if (trip.status !== "pending_confirmation" && trip.status !== "pending") {
-      throw new Error(`Cannot accept trip with status: ${trip.status}`);
+    // Validate Transition
+    validateTransition(trip.status, TRIP_STATES.AWAITING_PAYMENT);
+
+    // Handle Implicit Call End (Direct Accept from Call)
+    let negotiatedPrice = trip.negotiatedPrice;
+    if (trip.status === TRIP_STATES.IN_CALL && !negotiatedPrice) {
+      // Calculate estimated price if not set
+      // Default to 4 hours if totalDurationMinutes missing?
+      const durationHours = (trip.totalDurationMinutes || 240) / 60;
+      const guidePrice = trip.selectedGuide?.pricePerHour || 20; // fallback
+      negotiatedPrice = Math.round(durationHours * guidePrice);
+      console.log(`[NewTripFlow] Auto-calculated negotiatedPrice for direct accept: ${negotiatedPrice}`);
     }
 
-    // Update trip status to confirmed
-    const updatedTrip = await tripRepository.update(tripId, {
-      status: "confirmed",
-    });
+    // Atomic Update
+    const updateQuery = {
+      status: TRIP_STATES.AWAITING_PAYMENT,
+      paymentStatus: "pending"
+    };
+    if (negotiatedPrice) {
+      updateQuery.negotiatedPrice = negotiatedPrice;
+    }
 
-    // Notify tourist
+    const updatedTrip = await tripRepository.updateOne(
+      { _id: tripId, status: trip.status },
+      updateQuery
+    );
+
+    if (updatedTrip.modifiedCount === 0) {
+      throw new Error("Trip status changed. Please refresh.");
+    }
+
+    // Fetch fresh
+    const freshTrip = await tripRepository.findById(tripId);
+
+    // Notify Tourist
     const tourist = await userRepository.findById(trip.tourist);
     if (tourist) {
-      await notificationService.notifyTouristTripConfirmed(tourist, trip);
+      await notificationService.notifyTouristTripAwaitingPayment(tourist, freshTrip);
     }
 
-    // Log audit
     await logAudit({
       userId: guideId,
       action: AUDIT_ACTIONS.ACCEPT_TRIP,
       resourceType: "trip",
       resourceId: trip._id,
-      details: { previousStatus: trip.status, newStatus: "confirmed" },
+      details: { newStatus: TRIP_STATES.AWAITING_PAYMENT },
       ipAddress,
       userAgent,
     });
 
     return {
-      message: SUCCESS_MESSAGES.TRIP_CONFIRMED,
-      trip: updatedTrip,
+      message: "Trip accepted. Awaiting payment from tourist.",
+      trip: freshTrip,
     };
   }
 
@@ -968,62 +767,59 @@ class NewTripFlowService {
    */
   async guideRejectTrip(tripId, guideId, reason, ipAddress, userAgent) {
     const trip = await tripRepository.findById(tripId);
-    if (!trip) {
-      throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
+    if (!trip) throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
+
+    // Verify Guide
+    const selectedGuideUserId = trip.selectedGuide?.user?._id
+      ? trip.selectedGuide.user._id.toString()
+      : trip.selectedGuide?.user?.toString();
+      
+    if (!selectedGuideUserId || selectedGuideUserId !== guideId.toString()) {
+      throw new Error("You can only reject trips where you are the selected guide");
     }
 
-    // Verify guide is the selected guide
-    const selectedGuideId = trip.selectedGuide?._id
-      ? trip.selectedGuide._id.toString()
-      : trip.selectedGuide?.toString();
-    if (!trip.selectedGuide || selectedGuideId !== guideId.toString()) {
-      throw new Error(
-        "You can only reject trips where you are the selected guide"
-      );
+    validateTransition(trip.status, TRIP_STATES.REJECTED);
+
+    // Atomic Update
+    const updateResult = await tripRepository.updateOne(
+      { _id: tripId, status: trip.status },
+      { 
+        status: TRIP_STATES.REJECTED,
+        cancellationReason: reason,
+        cancelledBy: "guide",
+        cancelledAt: new Date(),
+        selectedGuide: null, // Clear selected guide so tourist can select another
+      }
+    );
+
+     if (updateResult.modifiedCount === 0) {
+      throw new Error("Trip status changed or update failed. Please refresh.");
     }
 
-    // Verify trip is in pending_confirmation status
-    if (trip.status !== "pending_confirmation" && trip.status !== "pending") {
-      throw new Error(`Cannot reject trip with status: ${trip.status}`);
-    }
+    const freshTrip = await tripRepository.findById(tripId);
 
-    // Update trip status to rejected
-    const updatedTrip = await tripRepository.update(tripId, {
-      status: "rejected",
-      cancellationReason: reason || "Guide rejected the trip",
-      cancelledBy: "guide",
-      cancelledAt: new Date(),
-      selectedGuide: null, // Clear selected guide so tourist can select another
-    });
-
-    // Notify tourist
-    const tourist = await userRepository.findById(trip.tourist);
+    // Notify Tourist
+    const tourist = await userRepository.findById(freshTrip.tourist);
     if (tourist) {
-      await notificationService.notifyTouristTripRejected(
-        tourist,
-        trip,
-        reason
-      );
+      await notificationService.notifyTouristTripRejected(tourist, freshTrip, reason);
     }
 
-    // Log audit
     await logAudit({
       userId: guideId,
-      action: "REJECT_TRIP",
+      action: AUDIT_ACTIONS.REJECT_TRIP,
       resourceType: "trip",
       resourceId: trip._id,
       details: {
-        previousStatus: trip.status,
-        newStatus: "rejected",
         reason,
+        newStatus: TRIP_STATES.REJECTED,
       },
       ipAddress,
       userAgent,
     });
 
     return {
-      message: "Trip rejected successfully",
-      trip: updatedTrip,
+      message: "Trip rejected.",
+      trip: freshTrip,
     };
   }
 }

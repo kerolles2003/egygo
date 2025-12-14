@@ -93,12 +93,28 @@ pids/
 # === Markdown files (you don't want to upload them) ===
 *.md
 
+# === Postman Collections ===
+*.postman_collection.json
+postman_collection.json
+
+# === Setup Scripts ===
+*.bat
+*.sh
+
+# === Data Files ===
+backend/data/
+guides.json
+generate_data.js
+
 # === Backend extras ===
 backend/e2e-results/
 backend/scripts/
 backend/tests/
 backend/createAdmin.js
 backend/makeAdmin.js
+
+# === Frontend extras ===
+frontend/endpoints_summary.json
 
 # === OS files ===
 .AppleDouble

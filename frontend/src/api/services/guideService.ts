@@ -104,4 +104,63 @@ export const guideService = {
         const response = await apiClient.get<ApiResponse<any>>(`/calls/${callId}/join`);
         return response.data;
     },
+
+    // Gallery methods
+    uploadGalleryImages: async (formData: FormData) => {
+        const response = await apiClient.post<ApiResponse<Guide>>('/guide/gallery', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data;
+    },
+
+    deleteGalleryImage: async (imageId: string) => {
+        const response = await apiClient.delete<ApiResponse<Guide>>(`/guide/gallery/${imageId}`);
+        return response.data;
+    },
+
+    // Review methods
+    getGuideReviews: async (guideId: string, page = 1, limit = 20) => {
+        const response = await apiClient.get<ApiResponse<any>>(`/reviews/guide/${guideId}?page=${page}&limit=${limit}`);
+        return response.data;
+    },
+
+    getGuideReviewStats: async (guideId: string) => {
+        const response = await apiClient.get<ApiResponse<any>>(`/reviews/guide/${guideId}/stats`);
+        return response.data;
+    },
+
+    createReview: async (data: any) => {
+        const response = await apiClient.post<ApiResponse<any>>('/reviews', data);
+        return response.data;
+    },
+
+    updateReview: async (reviewId: string, data: any) => {
+        const response = await apiClient.put<ApiResponse<any>>(`/reviews/${reviewId}`, data);
+        return response.data;
+    },
+
+    deleteReview: async (reviewId: string) => {
+        const response = await apiClient.delete<ApiResponse<void>>(`/reviews/${reviewId}`);
+        return response.data;
+    },
+
+    addReviewResponse: async (reviewId: string, text: string) => {
+        const response = await apiClient.post<ApiResponse<any>>(`/reviews/${reviewId}/response`, { text });
+        return response.data;
+    },
+
+    markReviewHelpful: async (reviewId: string) => {
+        const response = await apiClient.post<ApiResponse<any>>(`/reviews/${reviewId}/helpful`);
+        return response.data;
+    },
+
+    getTripReview: async (tripId: string) => {
+        const response = await apiClient.get<ApiResponse<any>>(`/reviews/trip/${tripId}`);
+        return response.data;
+    },
+
+    getMyReviews: async (page = 1, limit = 20) => {
+        const response = await apiClient.get<ApiResponse<any>>(`/reviews/my-reviews?page=${page}&limit=${limit}`);
+        return response.data;
+    },
 };

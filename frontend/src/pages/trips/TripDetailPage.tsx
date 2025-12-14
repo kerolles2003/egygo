@@ -1,7 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useTouristTrip, useCancelTrip, useTripGuides, useSelectGuide, useInitiateCall } from '../../hooks/queries/useTouristQueries';
-import { useGuideTrip, useAcceptTrip, useRejectTrip, useCompleteTrip, useGuideJoinCall } from '../../hooks/queries/useGuideQueries';
+import { useState } from 'react';
+import { useTouristTrip, useCancelTrip as useTouristCancelTrip, useTripGuides, useSelectGuide, useInitiateCall } from '../../hooks/queries/useTouristQueries';
+import { useGuideTrip, useAcceptTrip, useRejectTrip, useCompleteTrip, useGuideJoinCall, useCancelTrip as useGuideCancelTrip, useProposeChange } from '../../hooks/queries/useGuideQueries';
 import { useAuth } from '../../features/auth/AuthContext';
+import { tripService } from '../../api/services/tripService';
 import type { Guide } from '../../types';
 
 export const TripDetailPage = () => {
@@ -9,6 +11,7 @@ export const TripDetailPage = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     const isTourist = user?.role === 'tourist';
+    const [paymentLoading, setPaymentLoading] = useState(false);
 
     // Hooks must be called unconditionally
     const { data: touristTrip, isLoading: loadingTourist } = useTouristTrip(id!, { enabled: isTourist });
@@ -21,13 +24,15 @@ export const TripDetailPage = () => {
         enabled: isTourist && trip?.status === 'selecting_guide'
     });
 
-    const cancelTrip = useCancelTrip();
+    const touristCancelTrip = useTouristCancelTrip();
+    const guideCancelTrip = useGuideCancelTrip();
     const acceptTrip = useAcceptTrip();
     const rejectTrip = useRejectTrip();
     const completeTrip = useCompleteTrip();
     const selectGuide = useSelectGuide();
     const initiateCall = useInitiateCall();
     const guideJoinCall = useGuideJoinCall();
+    const proposeChange = useProposeChange();
 
     const isLoading = isTourist ? loadingTourist : loadingGuide;
 
@@ -35,8 +40,12 @@ export const TripDetailPage = () => {
     if (!trip) return <div>Trip not found</div>;
 
     const handleCancel = async () => {
-        if (confirm('Are you sure you want to cancel?')) {
-            await cancelTrip.mutateAsync(trip._id);
+        if (confirm('Are you sure you want to cancel this trip?')) {
+            if (isTourist) {
+                await touristCancelTrip.mutateAsync(trip._id);
+            } else {
+                await guideCancelTrip.mutateAsync(trip._id);
+            }
             navigate('/trips');
         }
     };
@@ -81,17 +90,103 @@ export const TripDetailPage = () => {
     };
 
     const handleStartCall = async () => {
+        // Add pre-flight checks
+        if (!trip._id) {
+            alert("Error: Trip ID is missing");
+            return;
+        }
+
+        if (!trip.selectedGuide) {
+            alert("Error: No guide has been selected for this trip. Please select a guide first.");
+            return;
+        }
+
+        if (trip.status !== 'awaiting_call' && trip.status !== 'selecting_guide') {
+            alert(`Error: Cannot start call. Trip status is "${trip.status}". Expected "awaiting_call".`);
+            return;
+        }
+
         try {
+            console.log("Initiating call for trip:", trip._id);
             const result = await initiateCall.mutateAsync(trip._id);
+            console.log("Call initiation result:", result);
+            
             if (result.callId) {
                 navigate(`/calls/${result.callId}?tripId=${trip._id}`);
             } else {
                 console.error("No callId returned", result);
-                alert("Failed to start call: No call ID returned");
+                alert("Failed to start call: No call ID returned from server");
             }
-        } catch (error) {
-            console.error("Failed to initiate call", error);
-            alert("Failed to initiate call");
+        } catch (error: any) {
+            console.error("Failed to initiate call - Full error:", error);
+            console.error("Error response:", error?.response);
+            console.error("Error data:", error?.response?.data);
+            
+            let errorMessage = "Failed to initiate call. Please try again.";
+            
+            // Handle validation errors (422)
+            if (error?.response?.status === 422 && error?.response?.data?.errors) {
+                const errors = error.response.data.errors;
+                console.error("Validation errors:", errors);
+                console.error("Validation errors details:", JSON.stringify(errors, null, 2));
+                const errorMessages = errors.map((e: any) => {
+                    const field = e.field || e.path || 'unknown';
+                    const msg = e.msg || e.message || 'validation error';
+                    return `${field}: ${msg}`;
+                });
+                errorMessage = `Validation failed:\n${errorMessages.join('\n')}`;
+            } else if (error?.response?.data?.message) {
+                errorMessage = error.response.data.message;
+            } else if (error?.message) {
+                errorMessage = error.message;
+            }
+            
+            // Add specific error messages for common issues
+            if (error?.response?.status === 401) {
+                errorMessage = "Your session has expired. Please log in again.";
+            } else if (error?.response?.status === 404) {
+                errorMessage = "Trip not found. Please refresh the page.";
+            } else if (error?.response?.status === 400) {
+                errorMessage = error?.response?.data?.message || "Invalid request. Please check trip details.";
+            }
+            
+            alert(errorMessage);
+        }
+    };
+
+    const handlePayNow = async () => {
+        if (!trip?._id) {
+            alert('Error: Trip ID is missing');
+            return;
+        }
+
+        setPaymentLoading(true);
+        try {
+            console.log('[Payment] Creating checkout session for trip:', trip._id);
+            const response = await tripService.createCheckoutSession(trip._id);
+            
+            if (response.success && response.data?.checkoutUrl) {
+                console.log('[Payment] Redirecting to Stripe Checkout:', response.data.checkoutUrl);
+                // Redirect to Stripe Checkout
+                window.location.href = response.data.checkoutUrl;
+            } else {
+                console.error('[Payment] Invalid response:', response);
+                alert('Failed to create payment session. Please try again.');
+                setPaymentLoading(false);
+            }
+        } catch (error: any) {
+            console.error('[Payment] Failed to create checkout session:', error);
+            
+            let errorMessage = 'Failed to create payment session. Please try again.';
+            
+            if (error?.response?.data?.message) {
+                errorMessage = error.response.data.message;
+            } else if (error?.message) {
+                errorMessage = error.message;
+            }
+            
+            alert(errorMessage);
+            setPaymentLoading(false);
         }
     };
 
@@ -107,6 +202,12 @@ export const TripDetailPage = () => {
             console.error("Failed to join call", error);
             alert("Failed to join call");
         }
+    };
+
+    const handleProposeChange = async () => {
+        // TODO: Add a modal for propose change with form fields
+        // For now, show an alert
+        alert('Propose Change feature: This would open a modal to modify itinerary or start time');
     };
 
     return (
@@ -268,39 +369,182 @@ export const TripDetailPage = () => {
                         </div>
                     )}
 
+                    {/* Payment Section - Tourist */}
+                    {isTourist && trip.status === 'awaiting_payment' && trip.paymentStatus !== 'paid' && (
+                        <div className="py-4 sm:py-5 sm:px-6 bg-amber-50 border-t border-amber-100">
+                            <div className="flex flex-col sm:flex-row items-center justify-between">
+                                <div className="flex-1">
+                                    <h4 className="text-lg font-medium text-amber-900">Payment Required</h4>
+                                    <p className="text-amber-700 mt-1">
+                                        The guide has accepted your trip request. Please complete the payment to confirm your booking.
+                                    </p>
+                                    {trip.negotiatedPrice && (
+                                        <p className="text-amber-900 mt-2 font-bold text-xl">
+                                            Amount: {trip.negotiatedPrice} {trip.currency?.toUpperCase() || 'EGP'}
+                                        </p>
+                                    )}
+                                    <p className="text-amber-600 text-sm mt-2">
+                                        Secure payment powered by Stripe
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={handlePayNow}
+                                    disabled={paymentLoading}
+                                    className="mt-4 sm:mt-0 bg-amber-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg flex items-center space-x-2"
+                                >
+                                    {paymentLoading ? (
+                                        <>
+                                            <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                            </svg>
+                                            <span>Processing...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z" />
+                                                <path fillRule="evenodd" d="M18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z" clipRule="evenodd" />
+                                            </svg>
+                                            <span>Pay Now</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Payment Confirmed Message - Tourist */}
+                    {isTourist && trip.status === 'confirmed' && trip.paymentStatus === 'paid' && (
+                        <div className="py-4 sm:py-5 sm:px-6 bg-green-50 border-t border-green-100">
+                            <div className="flex items-center space-x-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <div>
+                                    <h4 className="text-lg font-medium text-green-900">Payment Confirmed</h4>
+                                    <p className="text-green-700 mt-1">
+                                        Your trip is confirmed! The guide will be ready to meet you at the scheduled time.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Awaiting Payment Message - Guide */}
+                    {!isTourist && trip.status === 'awaiting_payment' && (
+                        <div className="py-4 sm:py-5 sm:px-6 bg-blue-50 border-t border-blue-100">
+                            <div className="flex items-center space-x-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <div>
+                                    <h4 className="text-lg font-medium text-blue-900">Awaiting Payment</h4>
+                                    <p className="text-blue-700 mt-1">
+                                        You have accepted this trip. The tourist is being asked to complete the payment. You will be notified once payment is confirmed.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Actions */}
-                    <div className="py-4 sm:py-5 sm:px-6 flex space-x-4 bg-gray-50 border-t border-gray-200">
-                        {isTourist && (trip.status === 'pending' || trip.status === 'selecting_guide') && (
+                    <div className="py-4 sm:py-5 sm:px-6 flex flex-wrap gap-3 bg-gray-50 border-t border-gray-200">
+                        {/* Tourist Actions */}
+                        {isTourist && (trip.status === 'pending' || trip.status === 'selecting_guide' || trip.status === 'awaiting_call') && (
                             <button
                                 onClick={handleCancel}
-                                className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+                                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
                             >
-                                Cancel Request
+                                Cancel Trip
                             </button>
                         )}
-                        {!isTourist && (trip.status === 'pending' || trip.status === 'pending_confirmation') && (
+
+                        {/* Guide Actions - Pending Confirmation (After Call) */}
+                        {!isTourist && trip.status === 'pending_confirmation' && (
                             <>
                                 <button
                                     onClick={handleAccept}
-                                    className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                                    disabled={acceptTrip.isPending}
+                                    className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors font-medium disabled:opacity-50"
                                 >
-                                    Accept Trip
+                                    {acceptTrip.isPending ? 'Accepting...' : 'Accept Trip'}
                                 </button>
                                 <button
                                     onClick={handleReject}
-                                    className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+                                    disabled={rejectTrip.isPending}
+                                    className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
                                 >
-                                    Reject Trip
+                                    {rejectTrip.isPending ? 'Rejecting...' : 'Reject Trip'}
+                                </button>
+                                <button
+                                    onClick={handleProposeChange}
+                                    disabled={proposeChange.isPending}
+                                    className="bg-amber-600 text-white px-6 py-2 rounded-lg hover:bg-amber-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    Propose Changes
                                 </button>
                             </>
                         )}
+
+                        {/* Guide Actions - Old Pending Status (Backward Compatibility) */}
+                        {!isTourist && trip.status === 'pending' && (
+                            <>
+                                <button
+                                    onClick={handleAccept}
+                                    disabled={acceptTrip.isPending}
+                                    className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    {acceptTrip.isPending ? 'Accepting...' : 'Accept Trip'}
+                                </button>
+                                <button
+                                    onClick={handleReject}
+                                    disabled={rejectTrip.isPending}
+                                    className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    {rejectTrip.isPending ? 'Rejecting...' : 'Reject Trip'}
+                                </button>
+                            </>
+                        )}
+
+                        {/* Guide Actions - Confirmed/In Progress */}
+                        {!isTourist && (trip.status === 'confirmed' || trip.status === 'awaiting_payment') && (
+                            <>
+                                <button
+                                    onClick={handleProposeChange}
+                                    disabled={proposeChange.isPending}
+                                    className="bg-amber-600 text-white px-6 py-2 rounded-lg hover:bg-amber-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    Propose Changes
+                                </button>
+                                <button
+                                    onClick={handleCancel}
+                                    disabled={guideCancelTrip.isPending}
+                                    className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    {guideCancelTrip.isPending ? 'Cancelling...' : 'Cancel Trip'}
+                                </button>
+                            </>
+                        )}
+
+                        {/* Guide Actions - In Progress */}
                         {!isTourist && trip.status === 'in_progress' && (
-                            <button
-                                onClick={handleComplete}
-                                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                            >
-                                Complete Trip
-                            </button>
+                            <>
+                                <button
+                                    onClick={handleComplete}
+                                    disabled={completeTrip.isPending}
+                                    className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    {completeTrip.isPending ? 'Completing...' : 'Complete Trip'}
+                                </button>
+                                <button
+                                    onClick={handleCancel}
+                                    disabled={guideCancelTrip.isPending}
+                                    className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+                                >
+                                    {guideCancelTrip.isPending ? 'Cancelling...' : 'Cancel Trip'}
+                                </button>
+                            </>
                         )}
                     </div>
                 </dl>

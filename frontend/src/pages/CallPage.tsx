@@ -6,6 +6,10 @@ import { callService } from '../api/services/callService';
 import { tripService } from '../api/services/tripService';
 import { Mic, MicOff, Video, VideoOff, PhoneOff, X } from 'lucide-react';
 
+// Disable Agora logs and stats collection globally to prevent ad-blocker issues
+AgoraRTC.disableLogUpload();
+AgoraRTC.setLogLevel(3); // Only show errors
+
 export const CallPage = () => {
     const { callId: paramCallId, tripId: paramTripId } = useParams<{ callId?: string; tripId?: string }>();
     const navigate = useNavigate();
@@ -28,6 +32,8 @@ export const CallPage = () => {
     const [isEnding, setIsEnding] = useState(false);
 
     const client = useRef<IAgoraRTCClient | null>(null);
+    const localTracksRef = useRef<{ audio: IMicrophoneAudioTrack | null; video: ICameraVideoTrack | null }>({ audio: null, video: null });
+    const hasJoinedRef = useRef(false);
 
     // Effect to initiate call if tripId is provided but no callId
     useEffect(() => {
@@ -35,13 +41,35 @@ export const CallPage = () => {
             if (paramTripId && !activeCallId && !isInitiating) {
                 setIsInitiating(true);
                 try {
+                    console.log("CallPage: Initiating call for trip:", paramTripId);
                     const response = await tripService.initiateCall(paramTripId);
+                    console.log("CallPage: Call initiated:", response);
+                    
                     setActiveCallId(response.callId);
                     // Update URL without reloading
                     window.history.replaceState(null, '', `/calls/${response.callId}?tripId=${paramTripId}`);
-                } catch (error) {
-                    console.error("Failed to initiate call:", error);
-                    alert("Failed to initiate call. Please try again.");
+                } catch (error: any) {
+                    console.error("CallPage: Failed to initiate call:", error);
+                    console.error("CallPage: Error response:", error?.response);
+                    
+                    let errorMessage = "Failed to initiate call. Please try again.";
+                    
+                    if (error?.response?.data?.message) {
+                        errorMessage = error.response.data.message;
+                    } else if (error?.message) {
+                        errorMessage = error.message;
+                    }
+                    
+                    // Add specific error messages for common issues
+                    if (error?.response?.status === 401) {
+                        errorMessage = "Your session has expired. Please log in again.";
+                    } else if (error?.response?.status === 404) {
+                        errorMessage = "Trip not found. Please check the trip ID.";
+                    } else if (error?.response?.status === 400) {
+                        errorMessage = error?.response?.data?.message || "Cannot initiate call. Please check trip status.";
+                    }
+                    
+                    alert(errorMessage);
                     navigate(`/trips/${paramTripId}`);
                 } finally {
                     setIsInitiating(false);
@@ -57,6 +85,8 @@ export const CallPage = () => {
         if (!activeCallId) return;
 
         let mounted = true;
+        let isJoining = false;
+        let isJoined = false;
 
         const joinCall = async () => {
             try {
@@ -69,9 +99,6 @@ export const CallPage = () => {
                 }
 
                 if (!mounted) return;
-
-                // Disable log upload to prevent ad-blocker errors
-                AgoraRTC.disableLogUpload();
 
                 // 2. Create Client
                 client.current = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
@@ -100,25 +127,130 @@ export const CallPage = () => {
                     setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
                 });
 
+                // Handle connection state changes and errors
+                client.current.on('connection-state-change', (curState, prevState) => {
+                    console.log(`Connection state changed from ${prevState} to ${curState}`);
+                    
+                    if (curState === 'DISCONNECTED') {
+                        console.warn('Connection disconnected');
+                    } else if (curState === 'RECONNECTING') {
+                        console.log('Attempting to reconnect...');
+                    }
+                });
+
+                client.current.on('exception', (event) => {
+                    console.error('Agora exception:', event);
+                });
+
                 // 4. Join Channel
+                isJoining = true;
                 await client.current.join(appId, channelName, token, uid);
+                isJoining = false;
+                isJoined = true;
+                hasJoinedRef.current = true;
                 if (mounted) setJoined(true);
 
                 // 5. Create and Publish Local Tracks
-                const [audioTrack, videoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks();
+                try {
+                    // Check for available devices first
+                    const devices = await AgoraRTC.getDevices();
+                    const hasMicrophone = devices.some(device => device.kind === 'audioinput');
+                    const hasCamera = devices.some(device => device.kind === 'videoinput');
+                    
+                    if (!hasMicrophone || !hasCamera) {
+                        throw new Error(`Missing devices: ${!hasMicrophone ? 'microphone' : ''} ${!hasCamera ? 'camera' : ''}`);
+                    }
+                    
+                    const [audioTrack, videoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
+                        {
+                            encoderConfig: {
+                                sampleRate: 48000,
+                                stereo: true,
+                                sampleSize: 16,
+                            },
+                        },
+                        {
+                            encoderConfig: {
+                                width: 640,
+                                height: 480,
+                                frameRate: 15,
+                                bitrateMax: 600,
+                                bitrateMin: 400,
+                            },
+                        }
+                    );
 
-                if (mounted) {
-                    setLocalAudioTrack(audioTrack);
-                    setLocalVideoTrack(videoTrack);
-                    await client.current.publish([audioTrack, videoTrack]);
-                } else {
-                    audioTrack.close();
-                    videoTrack.close();
+                    if (mounted) {
+                        localTracksRef.current.audio = audioTrack;
+                        localTracksRef.current.video = videoTrack;
+                        setLocalAudioTrack(audioTrack);
+                        setLocalVideoTrack(videoTrack);
+                        await client.current.publish([audioTrack, videoTrack]);
+                    } else {
+                        audioTrack.close();
+                        videoTrack.close();
+                    }
+                } catch (mediaError: any) {
+                    console.error("Media device error:", mediaError);
+                    
+                    // Specific error messages for device issues
+                    let errorMessage = "Failed to access camera/microphone. ";
+                    
+                    if (mediaError.message?.includes("NotReadableError") || 
+                        mediaError.message?.includes("Device in use")) {
+                        errorMessage += "Your camera or microphone is already in use by another application or browser tab. Please:\n" +
+                                       "1. Close other applications using your camera/microphone\n" +
+                                       "2. Close other browser tabs that might be using the camera/microphone\n" +
+                                       "3. Refresh this page and try again";
+                    } else if (mediaError.message?.includes("NotAllowedError") || 
+                               mediaError.message?.includes("Permission denied")) {
+                        errorMessage += "Please allow camera and microphone permissions in your browser settings and refresh the page.";
+                    } else if (mediaError.message?.includes("NotFoundError") || 
+                               mediaError.message?.includes("Missing devices")) {
+                        errorMessage += "No camera or microphone found. Please connect a camera and microphone to your device.";
+                    } else {
+                        errorMessage += mediaError.message || "Unknown error occurred.";
+                    }
+                    
+                    alert(errorMessage);
+                    
+                    // Leave the channel if already joined
+                    if (client.current) {
+                        await client.current.leave();
+                    }
+                    
+                    const tripId = paramTripId || new URLSearchParams(location.search).get('tripId');
+                    if (tripId) navigate(`/trips/${tripId}`);
+                    else navigate('/trips');
+                    return;
                 }
 
-            } catch (error) {
+            } catch (error: any) {
+                isJoining = false;
                 console.error("Error joining call:", error);
-                alert("Error joining call. Please try again.");
+                
+                // Don't show error if component was unmounted
+                if (!mounted) return;
+                
+                let errorMessage = "Error joining call. ";
+                
+                // Handle specific Agora errors
+                if (error.code === 'INVALID_PARAMS') {
+                    errorMessage += "Invalid call parameters. Please try again.";
+                } else if (error.code === 'INVALID_OPERATION') {
+                    errorMessage += "Invalid operation. You may already be in a call.";
+                } else if (error.code === 'WS_ABORT' || error.code === 'OPERATION_ABORTED') {
+                    // These errors happen during cleanup - ignore them
+                    console.warn("Call was aborted during cleanup");
+                    return;
+                } else if (error.message) {
+                    errorMessage += error.message;
+                } else {
+                    errorMessage += "Please try again.";
+                }
+                
+                alert(errorMessage);
+                
                 // Try to go back to trip details if possible
                 const tripId = paramTripId || new URLSearchParams(location.search).get('tripId');
                 if (tripId) navigate(`/trips/${tripId}`);
@@ -130,9 +262,72 @@ export const CallPage = () => {
 
         return () => {
             mounted = false;
-            localAudioTrack?.close();
-            localVideoTrack?.close();
-            client.current?.leave();
+            
+            // Cleanup function to be called asynchronously
+            const cleanup = async () => {
+                try {
+                    // Wait a bit if currently joining to avoid abort errors
+                    if (isJoining) {
+                        console.log("Waiting for join to complete before cleanup...");
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                    }
+                    
+                    const currentClient = client.current;
+                    const audioTrack = localTracksRef.current.audio;
+                    const videoTrack = localTracksRef.current.video;
+                    
+                    // First, unpublish tracks if they exist
+                    if (currentClient && (audioTrack || videoTrack)) {
+                        const tracks = [];
+                        if (audioTrack) tracks.push(audioTrack);
+                        if (videoTrack) tracks.push(videoTrack);
+                        
+                        if (tracks.length > 0 && currentClient.connectionState !== 'DISCONNECTED') {
+                            await currentClient.unpublish(tracks).catch(err => 
+                                console.warn("Error unpublishing tracks:", err)
+                            );
+                        }
+                    }
+                    
+                    // Stop and close media tracks
+                    if (audioTrack) {
+                        audioTrack.stop();
+                        audioTrack.close();
+                    }
+                    if (videoTrack) {
+                        videoTrack.stop();
+                        videoTrack.close();
+                    }
+                    
+                    // Leave the channel if connected - but only if we actually joined
+                    if (currentClient && hasJoinedRef.current) {
+                        const state = currentClient.connectionState;
+                        if (state === 'CONNECTED' || state === 'CONNECTING' || state === 'RECONNECTING') {
+                            await currentClient.leave().catch(err => {
+                                // Ignore abort errors during cleanup
+                                if (err.code !== 'WS_ABORT' && err.code !== 'OPERATION_ABORTED') {
+                                    console.warn("Error leaving channel:", err);
+                                }
+                            });
+                        }
+                        
+                        // Remove all listeners and cleanup client
+                        currentClient.removeAllListeners();
+                        client.current = null;
+                    }
+                    
+                    // Clear refs
+                    localTracksRef.current = { audio: null, video: null };
+                    hasJoinedRef.current = false;
+                } catch (err: any) {
+                    // Ignore abort errors during cleanup
+                    if (err.code !== 'WS_ABORT' && err.code !== 'OPERATION_ABORTED') {
+                        console.error("Error during cleanup:", err);
+                    }
+                }
+            };
+            
+            cleanup();
         };
     }, [activeCallId, paramTripId, navigate, location.search]);
 
@@ -177,11 +372,44 @@ export const CallPage = () => {
 
         setIsEnding(true);
         try {
-            // Clean up local tracks
-            localAudioTrack?.close();
-            localVideoTrack?.close();
-            await client.current?.leave();
+            const currentClient = client.current;
+            const audioTrack = localTracksRef.current.audio;
+            const videoTrack = localTracksRef.current.video;
+            
+            // Properly cleanup: unpublish, close tracks, then leave
+            if (currentClient && (audioTrack || videoTrack)) {
+                const tracks = [];
+                if (audioTrack) tracks.push(audioTrack);
+                if (videoTrack) tracks.push(videoTrack);
+                
+                if (tracks.length > 0 && currentClient.connectionState !== 'DISCONNECTED') {
+                    await currentClient.unpublish(tracks).catch(err => 
+                        console.warn("Error unpublishing:", err)
+                    );
+                }
+            }
+            
+            // Stop and close tracks
+            if (audioTrack) {
+                audioTrack.stop();
+                audioTrack.close();
+            }
+            if (videoTrack) {
+                videoTrack.stop();
+                videoTrack.close();
+            }
+            
+            // Leave channel if still connected
+            if (currentClient) {
+                const state = currentClient.connectionState;
+                if (state === 'CONNECTED' || state === 'CONNECTING' || state === 'RECONNECTING') {
+                    await currentClient.leave().catch(err => 
+                        console.warn("Error leaving:", err)
+                    );
+                }
+            }
 
+            // Call backend to end the session
             await callService.endCall(activeCallId, {
                 endReason: 'completed',
                 summary,
