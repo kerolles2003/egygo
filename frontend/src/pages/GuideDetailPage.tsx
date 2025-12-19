@@ -1,4 +1,4 @@
-`import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { usePublicGuide } from '../hooks/queries/useGuideQueries';
 import { useSelectGuide } from '../hooks/queries/useTouristQueries';
 import { Star, MapPin, Globe, Award, Briefcase, ArrowLeft, CheckCircle, Map } from 'lucide-react';
@@ -13,13 +13,14 @@ export default function GuideDetailPage() {
     const { data, isLoading, error } = usePublicGuide(id || '');
     const selectGuide = useSelectGuide();
 
-    const guide: Guide | undefined = data?.data;
+    const guide = data?.data as Guide | undefined;
+    const safeGuide: Guide | undefined = guide;
 
     const handleSelectForTrip = async () => {
         if (!guide || !selectForTripId) return;
         try {
             await selectGuide.mutateAsync({ tripId: selectForTripId, guideId: guide._id });
-            navigate(`/trips/${selectForTripId}/call`);
+            navigate('/trips/' + selectForTripId + '/call');
         } catch (err) {
             console.error('Failed to select guide:', err);
         }
@@ -42,7 +43,7 @@ export default function GuideDetailPage() {
         );
     }
 
-    if (error || !guide) {
+    if (error || !safeGuide) {
         return (
             <div className="flex flex-col justify-center items-center min-h-screen text-center px-4">
                 <div className="text-red-500 text-xl font-semibold mb-4">Guide not found</div>
@@ -57,7 +58,7 @@ export default function GuideDetailPage() {
         <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-8">
             <div className="container mx-auto px-4 max-w-6xl">
                 <Link
-                    to={selectForTripId ? `/trips/${selectForTripId}/guides` : "/guides"}
+                    to={selectForTripId ? '/trips/' + selectForTripId + '/guides' : "/guides"}
                     className="inline-flex items-center text-gray-600 hover:text-amber-600 font-medium mb-6 transition-colors"
                 >
                     <ArrowLeft className="w-5 h-5 mr-2" />
@@ -70,14 +71,14 @@ export default function GuideDetailPage() {
                         <div className="absolute -bottom-16 left-6 md:left-12">
                             <div className="relative">
                                 <img
-                                    src={(guide as any).photo?.url || guide.user?.avatar?.url || guide.gallery?.[0]?.url || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400'}
-                                    alt={guide.user?.name || guide.name}
+                                    src={(safeGuide as any).photo?.url || safeGuide.user?.avatar?.url || safeGuide.gallery?.[0]?.url || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400'}
+                                    alt={safeGuide.user?.name || safeGuide.name}
                                     className="w-32 h-32 md:w-40 md:h-40 rounded-3xl border-8 border-white shadow-2xl object-cover bg-white"
                                     onError={(e) => {
                                         e.currentTarget.src = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400';
                                     }}
                                 />
-                                {guide.isVerified && (
+                                {safeGuide.isVerified && (
                                     <div className="absolute -top-2 -right-2 bg-green-500 text-white p-2 rounded-full shadow-lg">
                                         <CheckCircle className="w-5 h-5" />
                                     </div>
@@ -90,25 +91,25 @@ export default function GuideDetailPage() {
                         <div className="flex flex-col lg:flex-row justify-between items-start gap-6 mb-8">
                             <div className="flex-1">
                                 <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
-                                    {guide.user?.name || guide.name}
+                                    {safeGuide.user?.name || safeGuide.name}
                                 </h1>
                                 <div className="flex flex-wrap items-center gap-4 text-gray-600 mb-4">
                                     <div className="flex items-center">
                                         <MapPin className="w-5 h-5 mr-1.5 text-amber-600" />
-                                        <span className="font-medium">{getProvinceNames(guide.provinces as any)}</span>
+                                        <span className="font-medium">{getProvinceNames(safeGuide.provinces as any)}</span>
                                     </div>
                                     <div className="flex items-center bg-amber-50 px-3 py-1 rounded-full">
                                         <Star className="w-5 h-5 text-amber-500 mr-1.5 fill-amber-500" />
-                                        <span className="font-bold text-gray-900">{guide.rating?.toFixed(1) || 'New'}</span>
-                                        <span className="text-gray-500 ml-1">({guide.ratingCount || 0} reviews)</span>
+                                        <span className="font-bold text-gray-900">{safeGuide.rating?.toFixed(1) || 'New'}</span>
+                                        <span className="text-gray-500 ml-1">({safeGuide.ratingCount || 0} reviews)</span>
                                     </div>
                                     <div className="flex items-center">
                                         <Briefcase className="w-5 h-5 mr-1.5 text-gray-500" />
-                                        <span><strong>{guide.totalTrips || 0}</strong> trips completed</span>
+                                        <span><strong>{safeGuide.totalTrips || 0}</strong> trips completed</span>
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    {guide.languages?.map((lang: string, index: number) => (
+                                    {safeGuide.languages?.map((lang: string, index: number) => (
                                         <span key={index} className="px-4 py-2 bg-amber-50 text-amber-700 rounded-full text-sm font-semibold border-2 border-amber-200 inline-flex items-center">
                                             <Globe className="w-4 h-4 mr-1.5" />
                                             {lang}
@@ -119,7 +120,7 @@ export default function GuideDetailPage() {
 
                             <div className="flex flex-col items-end gap-3 lg:min-w-[200px]">
                                 <div className="text-center bg-gradient-to-br from-amber-50 to-orange-50 px-8 py-4 rounded-2xl border-2 border-amber-200 shadow-lg w-full">
-                                    <span className="block text-4xl font-bold text-amber-600">${guide.pricePerHour}</span>
+                                    <span className="block text-4xl font-bold text-amber-600">${safeGuide.pricePerHour}</span>
                                     <span className="text-sm text-gray-600 font-medium">per hour</span>
                                 </div>
                                 {selectForTripId ? (
@@ -146,16 +147,16 @@ export default function GuideDetailPage() {
                                         About
                                     </h2>
                                     <p className="text-gray-700 leading-relaxed text-lg">
-                                        {guide.bio || "No bio available."}
+                                        {safeGuide.bio || "No bio available."}
                                     </p>
                                 </section>
 
-                                {guide.experienceYears && (
+                                {safeGuide.experienceYears && (
                                     <section className="bg-amber-50 p-6 rounded-2xl border border-amber-200">
                                         <div className="flex items-center gap-4">
                                             <Award className="w-12 h-12 text-amber-600" />
                                             <div>
-                                                <p className="text-3xl font-bold text-amber-600">{guide.experienceYears}</p>
+                                                <p className="text-3xl font-bold text-amber-600">{safeGuide.experienceYears}</p>
                                                 <p className="text-gray-700 font-medium">Years of Experience</p>
                                             </div>
                                         </div>
@@ -168,19 +169,19 @@ export default function GuideDetailPage() {
                                         Credentials & Specializations
                                     </h2>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        {guide.isVerified && (
+                                        {safeGuide.isVerified && (
                                             <div className="flex items-center p-5 bg-green-50 rounded-xl text-green-700 border-2 border-green-200">
                                                 <CheckCircle className="w-6 h-6 mr-3 flex-shrink-0" />
                                                 <span className="font-semibold">Verified Guide</span>
                                             </div>
                                         )}
-                                        {guide.isLicensed && (
+                                        {safeGuide.isLicensed && (
                                             <div className="flex items-center p-5 bg-blue-50 rounded-xl text-blue-700 border-2 border-blue-200">
                                                 <Award className="w-6 h-6 mr-3 flex-shrink-0" />
                                                 <span className="font-semibold">Licensed Professional</span>
                                             </div>
                                         )}
-                                        {guide.canEnterArchaeologicalSites && (
+                                        {safeGuide.canEnterArchaeologicalSites && (
                                             <div className="flex items-center p-5 bg-purple-50 rounded-xl text-purple-700 border-2 border-purple-200">
                                                 <Map className="w-6 h-6 mr-3 flex-shrink-0" />
                                                 <span className="font-semibold">Archaeological Sites Access</span>
@@ -189,14 +190,14 @@ export default function GuideDetailPage() {
                                     </div>
                                 </section>
 
-                                {guide.gallery && guide.gallery.length > 0 && (
+                                {safeGuide.gallery && safeGuide.gallery.length > 0 && (
                                     <section>
                                         <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
                                             <div className="w-1 h-8 bg-amber-500 mr-3 rounded-full"></div>
                                             Photo Gallery
                                         </h2>
                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                            {guide.gallery.slice(0, 4).map((img, index) => (
+                                            {safeGuide.gallery.slice(0, 4).map((img, index) => (
                                                 <div key={index} className="relative aspect-square rounded-xl overflow-hidden group">
                                                     <img
                                                         src={img.url}
@@ -213,7 +214,7 @@ export default function GuideDetailPage() {
                                     </section>
                                 )}
 
-                                {guide.location && guide.location.coordinates && (
+                                {safeGuide.location && safeGuide.location.coordinates && (
                                     <section>
                                         <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
                                             <div className="w-1 h-8 bg-amber-500 mr-3 rounded-full"></div>
@@ -222,7 +223,7 @@ export default function GuideDetailPage() {
                                         <div className="bg-gray-100 rounded-2xl p-8 border-2 border-gray-200 text-center">
                                             <MapPin className="w-12 h-12 text-amber-600 mx-auto mb-3" />
                                             <p className="text-gray-700 font-medium">
-                                                Coordinates: {guide.location.coordinates[1].toFixed(4)}, {guide.location.coordinates[0].toFixed(4)}
+                                                Coordinates: {safeGuide.location.coordinates[1].toFixed(4)}, {safeGuide.location.coordinates[0].toFixed(4)}
                                             </p>
                                             <p className="text-sm text-gray-500 mt-2">Map preview coming soon</p>
                                         </div>
@@ -238,20 +239,20 @@ export default function GuideDetailPage() {
                                             <span className="text-gray-600">Rating</span>
                                             <div className="flex items-center">
                                                 <Star className="w-5 h-5 text-amber-500 fill-amber-500 mr-1" />
-                                                <span className="font-bold text-gray-900">{guide.rating?.toFixed(1) || 'N/A'}</span>
+                                                <span className="font-bold text-gray-900">{safeGuide.rating?.toFixed(1) || 'N/A'}</span>
                                             </div>
                                         </div>
                                         <div className="flex justify-between items-center pb-3 border-b border-gray-100">
                                             <span className="text-gray-600">Reviews</span>
-                                            <span className="font-bold text-gray-900">{guide.ratingCount || 0}</span>
+                                            <span className="font-bold text-gray-900">{safeGuide.ratingCount || 0}</span>
                                         </div>
                                         <div className="flex justify-between items-center pb-3 border-b border-gray-100">
                                             <span className="text-gray-600">Completed Trips</span>
-                                            <span className="font-bold text-gray-900">{guide.totalTrips || 0}</span>
+                                            <span className="font-bold text-gray-900">{safeGuide.totalTrips || 0}</span>
                                         </div>
                                         <div className="flex justify-between items-center">
                                             <span className="text-gray-600">Languages</span>
-                                            <span className="font-bold text-gray-900">{guide.languages?.length || 0}</span>
+                                            <span className="font-bold text-gray-900">{safeGuide.languages?.length || 0}</span>
                                         </div>
                                     </div>
                                 </div>

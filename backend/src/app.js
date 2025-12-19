@@ -19,6 +19,8 @@ import placeRoutes from "./routes/placeRoutes.js";
 import newTripFlowRoutes from "./routes/newTripFlowRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 
+import { fixBrokenIsoDateStringsMiddleware } from "./middlewares/fixBrokenIsoDateStringsMiddleware.js";
+
 const app = express();
 
 /**
@@ -57,6 +59,11 @@ app.post(
  */
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+/**
+ * Hotfix: Normalize broken ISO 8601 strings before sending JSON
+ */
+app.use(fixBrokenIsoDateStringsMiddleware);
 
 /**
  * Rate Limiting

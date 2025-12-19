@@ -45,6 +45,10 @@ const userSchema = new mongoose.Schema(
     lastLogin: {
       type: Date,
     },
+    fcmTokens: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

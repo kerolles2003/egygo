@@ -21,7 +21,7 @@ class GuideService {
    * Apply as guide
    */
   async applyAsGuide(userId, guideData, files, ipAddress, userAgent) {
-    const { languages, pricePerHour, bio, isLicensed } = guideData;
+    const { languages, pricePerHour, bio, isLicensed, provinces } = guideData;
 
     // Check if user exists
     const user = await userRepository.findById(userId);
@@ -120,6 +120,18 @@ class GuideService {
       publicId: photoUpload.publicId,
     };
 
+    // Normalize provinces field
+    let normalizedProvinces = [];
+    if (provinces !== undefined && provinces !== null && provinces !== "") {
+      const provincesArray = Array.isArray(provinces) ? provinces : [provinces];
+      normalizedProvinces = provincesArray
+        .filter(
+          (id) =>
+            id && typeof id === "string" && mongoose.Types.ObjectId.isValid(id)
+        )
+        .map((id) => new mongoose.Types.ObjectId(id));
+    }
+
     // Create guide profile
     const guide = await guideRepository.create({
       user: userId,
@@ -128,6 +140,7 @@ class GuideService {
       pricePerHour,
       bio,
       isLicensed: isLicensed === "true" || isLicensed === true,
+      provinces: normalizedProvinces,
       documents,
       photo: photoData,
       rating: 0,
@@ -288,6 +301,25 @@ class GuideService {
       );
       if (!hasTourismCard) {
         throw new Error(ERROR_MESSAGES.TOURISM_CARD_REQUIRED);
+      }
+    }
+
+    // Normalize provinces field
+    if (updateData.provinces !== undefined) {
+      if (updateData.provinces === null || updateData.provinces === "") {
+        updateData.provinces = [];
+      } else {
+        const provincesArray = Array.isArray(updateData.provinces)
+          ? updateData.provinces
+          : [updateData.provinces];
+        updateData.provinces = provincesArray
+          .filter(
+            (id) =>
+              id &&
+              typeof id === "string" &&
+              mongoose.Types.ObjectId.isValid(id)
+          )
+          .map((id) => new mongoose.Types.ObjectId(id));
       }
     }
 
@@ -466,24 +498,29 @@ class GuideService {
       bio,
     };
 
-    // Handle provinces
-    if (provinces && Array.isArray(provinces)) {
-      // Filter for valid ObjectIds only
-      guideData.provinces = provinces.filter(
-        (id) =>
-          id && typeof id === "string" && mongoose.Types.ObjectId.isValid(id)
-      );
+    // Normalize provinces field
+    let normalizedProvinces = [];
+    if (provinces !== undefined && provinces !== null && provinces !== "") {
+      const provincesArray = Array.isArray(provinces) ? provinces : [provinces];
+      normalizedProvinces = provincesArray
+        .filter(
+          (id) =>
+            id && typeof id === "string" && mongoose.Types.ObjectId.isValid(id)
+        )
+        .map((id) => new mongoose.Types.ObjectId(id));
     }
+    guideData.provinces = normalizedProvinces;
 
     // Handle legacy province field
     if (province && typeof province === "string" && province.length > 0) {
       if (mongoose.Types.ObjectId.isValid(province)) {
         guideData.province = province;
         // Ensure it's in the array
-        if (!guideData.provinces) {
-          guideData.provinces = [province];
-        } else if (!guideData.provinces.includes(province)) {
-          guideData.provinces.push(province);
+        const provinceObjId = new mongoose.Types.ObjectId(province);
+        if (!guideData.provinces || guideData.provinces.length === 0) {
+          guideData.provinces = [provinceObjId];
+        } else if (!guideData.provinces.some((p) => p.equals(provinceObjId))) {
+          guideData.provinces.push(provinceObjId);
         }
       }
     } else if (guideData.provinces && guideData.provinces.length > 0) {

@@ -1,4 +1,5 @@
 import { sendAdminNotification } from "../utils/mailer.js";
+import admin from "../config/firebase.js";
 
 /**
  * Notification Service - Business logic for notifications
@@ -103,13 +104,9 @@ class NotificationService {
    * Notify guide about document approval/rejection
    */
   async notifyGuideDocumentStatus(user, document, status, note) {
-    // This would typically send an email or push notification to the guide
-    // For now, we'll just log it
     console.log(
       `Document ${document.type} for guide ${user.email} is ${status}`
     );
-
-    // TODO: Implement guide notification via email
   }
 
   /**
@@ -119,8 +116,6 @@ class NotificationService {
     console.log(
       `New trip request for guide ${guide.user.email} from tourist ${tourist.email}`
     );
-
-    // TODO: Implement guide notification via email/push
   }
 
   /**
@@ -130,8 +125,6 @@ class NotificationService {
     console.log(
       `Trip status changed to ${newStatus} for tourist ${tourist.email}`
     );
-
-    // TODO: Implement tourist notification via email/push
   }
 
   /**
@@ -142,9 +135,6 @@ class NotificationService {
       `Incoming call for guide ${guideUserId} from tourist ${touristUserId}`
     );
     console.log(`Call session ID: ${callId}`);
-
-    // TODO: Implement real-time notification via WebSocket/Push Notification
-    // For now, this is a placeholder for future implementation
   }
 
   /**
@@ -152,15 +142,25 @@ class NotificationService {
    */
   async notifyGuideSelected(guide, trip) {
     console.log(`Guide ${guide._id} selected for trip ${trip._id}`);
-
-    // TODO: Implement guide notification via email/push
+    await this._sendPushNotification(
+      guide.user,
+      "You've been selected for a trip!",
+      `A tourist has selected you as their guide.`,
+      { notificationId: trip._id, type: "guide_selected" }
+    );
   }
+
   /**
    * Notify guide that trip is pending confirmation (after call)
    */
   async notifyGuideTripPendingConfirmation(guide, trip) {
     console.log(`Trip ${trip._id} pending confirmation for guide ${guide._id}`);
-    // TODO: Implement guide notification via email/push
+    await this._sendPushNotification(
+      trip.selectedGuide.user,
+      "Trip Pending Confirmation",
+      "Please review and confirm the trip details.",
+      { notificationId: trip._id, type: "trip_pending_confirmation" }
+    );
   }
 
   /**
@@ -168,7 +168,6 @@ class NotificationService {
    */
   async notifyTouristTripAccepted(tripId) {
     console.log(`Trip ${tripId} accepted by guide. Notifying tourist...`);
-    // TODO: Implement tourist notification via email/push
   }
 
   /**
@@ -185,7 +184,6 @@ class NotificationService {
     console.log(
       `Trip ${trip._id} confirmed by guide. Notifying tourist ${tourist.email}...`
     );
-    // TODO: Implement tourist notification via email/push
   }
 
   /**
@@ -195,8 +193,96 @@ class NotificationService {
     console.log(
       `Trip ${trip._id} accepted by guide. Awaiting payment from tourist ${tourist.email}...`
     );
-    // TODO: Implement payment notification via email/push
-    // This could include a link to the payment page
+    await this._sendPushNotification(
+      tourist._id,
+      "Payment Required",
+      "Your trip has been accepted! Please complete payment.",
+      { notificationId: trip._id, type: "trip_awaiting_payment" }
+    );
+  }
+
+  /**
+   * Notify tourist that trip has been rejected
+   */
+  async notifyTouristTripRejected(tourist, trip, reason) {
+    console.log(
+      `Trip ${trip._id} rejected by guide. Notifying tourist ${tourist.email}...`
+    );
+    await this._sendPushNotification(
+      tourist._id,
+      "Trip Declined",
+      reason || "The guide has declined your trip request.",
+      { notificationId: trip._id, type: "trip_rejected" }
+    );
+  }
+
+  /**
+   * Notify tourist about proposal
+   */
+  async notifyTouristProposal(tripId, touristId) {
+    console.log(`Notifying tourist ${touristId} about proposal for trip ${tripId}...`);
+  }
+
+  /**
+   * Notify guide about proposal acceptance
+   */
+  async notifyGuideProposalAccepted(tripId, guideId) {
+    console.log(`Notifying guide ${guideId} about proposal acceptance for trip ${tripId}...`);
+  }
+
+  /**
+   * Notify guide about proposal rejection
+   */
+  async notifyGuideProposalRejected(tripId, guideId) {
+    console.log(`Notifying guide ${guideId} about proposal rejection for trip ${tripId}...`);
+  }
+
+  /**
+   * Send Firebase push notification
+   * @private
+   */
+  async _sendPushNotification(userId, title, body, data) {
+    try {
+      const User = (await import("../models/User.js")).default;
+      const user = await User.findById(userId);
+      
+      if (!user || !user.fcmTokens || user.fcmTokens.length === 0) {
+        console.log(`No FCM tokens found for user ${userId}`);
+        return;
+      }
+
+      const message = {
+        notification: {
+          title,
+          body,
+        },
+        data: {
+          notificationId: data.notificationId?.toString() || "",
+          type: data.type || "",
+        },
+        tokens: user.fcmTokens,
+      };
+
+      const response = await admin.messaging().sendEachForMulticast(message);
+      console.log(`Firebase push sent: ${response.successCount} success, ${response.failureCount} failures`);
+
+      if (response.failureCount > 0) {
+        const failedTokens = [];
+        response.responses.forEach((resp, idx) => {
+          if (!resp.success) {
+            failedTokens.push(user.fcmTokens[idx]);
+            console.error(`Failed to send to token ${user.fcmTokens[idx]}:`, resp.error);
+          }
+        });
+
+        if (failedTokens.length > 0) {
+          user.fcmTokens = user.fcmTokens.filter(token => !failedTokens.includes(token));
+          await user.save();
+        }
+      }
+    } catch (error) {
+      console.error("Firebase push notification error:", error);
+    }
   }
 }
 

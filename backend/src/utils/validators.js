@@ -1,4 +1,4 @@
-import Joi from 'joi';
+import Joi from "joi";
 
 /**
  * EGYGO VALIDATORS - CLEANED VERSION
@@ -19,7 +19,7 @@ export const validateRegistration = (data) => {
     password: Joi.string().min(6).required(),
     name: Joi.string().min(2).max(100).required(),
     phone: Joi.string().optional(),
-    role: Joi.string().valid('tourist', 'guide').default('tourist'),
+    role: Joi.string().valid("tourist", "guide").default("tourist"),
   });
 
   return schema.validate(data);
@@ -43,7 +43,10 @@ export const validateLogin = (data) => {
 export const validateOTP = (data) => {
   const schema = Joi.object({
     email: Joi.string().email().required(),
-    otp: Joi.string().length(4).pattern(/^[0-9]+$/).required(),
+    otp: Joi.string()
+      .length(4)
+      .pattern(/^[0-9]+$/)
+      .required(),
   });
 
   return schema.validate(data);
@@ -84,13 +87,19 @@ export const validateGuideProfile = (data) => {
     isLicensed: Joi.boolean().optional(),
     province: Joi.string().optional(),
     provinces: Joi.array().items(Joi.string()).optional(),
-    availability: Joi.array().items(
-      Joi.object({
-        dayOfWeek: Joi.number().min(0).max(6).required(),
-        startTime: Joi.string().pattern(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).required(),
-        endTime: Joi.string().pattern(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).required(),
-      })
-    ).optional(),
+    availability: Joi.array()
+      .items(
+        Joi.object({
+          dayOfWeek: Joi.number().min(0).max(6).required(),
+          startTime: Joi.string()
+            .pattern(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/)
+            .required(),
+          endTime: Joi.string()
+            .pattern(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/)
+            .required(),
+        })
+      )
+      .optional(),
   });
 
   return schema.validate(data);
@@ -114,7 +123,16 @@ export const validateAttractionCreation = (data) => {
     }).required(),
     openingHours: Joi.string().optional(),
     ticketPrice: Joi.number().min(0).optional(),
-    category: Joi.string().valid('historical', 'museum', 'religious', 'natural', 'entertainment', 'other').optional(),
+    category: Joi.string()
+      .valid(
+        "historical",
+        "museum",
+        "religious",
+        "natural",
+        "entertainment",
+        "other"
+      )
+      .optional(),
   });
 
   return schema.validate(data);
@@ -130,10 +148,10 @@ export const validateAttractionCreation = (data) => {
  */
 export const validateNewTripCreation = (data) => {
   const schema = Joi.object({
-    startAt: Joi.date().iso().min('now').required(),
+    startAt: Joi.date().min("now").required(),
     meetingAddress: Joi.string().min(5).max(500).required(),
     meetingPoint: Joi.object({
-      type: Joi.string().valid('Point').default('Point'),
+      type: Joi.string().valid("Point").default("Point"),
       coordinates: Joi.array().items(Joi.number()).length(2).required(),
     }).optional(),
     totalDurationMinutes: Joi.number().min(30).max(720).optional(),
@@ -157,7 +175,9 @@ export const validateNewTripCreation = (data) => {
     agreedByBoth: Joi.boolean().optional(),
     agreementNote: Joi.string().max(1000).optional(),
     meta: Joi.object({
-      agreementSource: Joi.string().valid('call', 'manual', 'proposal', 'new_flow', 'in_app').optional(),
+      agreementSource: Joi.string()
+        .valid("call", "manual", "proposal", "new_flow", "in_app")
+        .optional(),
       agreementNote: Joi.string().max(1000).optional(),
       createdFromPlaceId: Joi.string().optional(),
     }).optional(),
@@ -195,8 +215,14 @@ export const validateInitiateTripCall = (data) => {
 export const validateEndTripCall = (data) => {
   const schema = Joi.object({
     endReason: Joi.string()
-      .valid('completed', 'timeout', 'cancelled', 'no_answer', 'technical_issue')
-      .default('completed'),
+      .valid(
+        "completed",
+        "timeout",
+        "cancelled",
+        "no_answer",
+        "technical_issue"
+      )
+      .default("completed"),
     summary: Joi.string().max(2000).optional(),
     negotiatedPrice: Joi.number().min(0).optional(),
     agreedToTerms: Joi.boolean().optional(),
@@ -211,7 +237,7 @@ export const validateEndTripCall = (data) => {
 export const validateGuideOffer = (data) => {
   const schema = Joi.object({
     proposedPrice: Joi.number().min(0).required(),
-    proposedStartAt: Joi.date().iso().min('now').optional(),
+    proposedStartAt: Joi.date().iso().min("now").optional(),
     note: Joi.string().max(1000).optional(),
   });
 
@@ -240,12 +266,12 @@ export const validateTripProposal = (data) => {
       .min(1)
       .max(10)
       .optional(),
-    proposedStartAt: Joi.date().iso().min('now').optional(),
+    proposedStartAt: Joi.date().iso().min("now").optional(),
     note: Joi.string().max(1000).optional(),
   })
-    .or('proposedItinerary', 'proposedStartAt')
+    .or("proposedItinerary", "proposedStartAt")
     .messages({
-      'object.missing': 'Must propose changes to itinerary or start time',
+      "object.missing": "Must propose changes to itinerary or start time",
     });
 
   return schema.validate(data);
