@@ -18,6 +18,7 @@ import callRoutes from "./routes/callRoutes.js";
 import placeRoutes from "./routes/placeRoutes.js";
 import newTripFlowRoutes from "./routes/newTripFlowRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
 
 import { fixBrokenIsoDateStringsMiddleware } from "./middlewares/fixBrokenIsoDateStringsMiddleware.js";
 
@@ -112,6 +113,7 @@ app.use("/api/attractions", attractionRoutes);
 app.use("/api/calls", callRoutes);
 app.use("/api", placeRoutes); // Task 1: Provinces and Places
 app.use("/api/reviews", reviewRoutes); // Reviews for guides
+app.use("/api/chat", chatRoutes); // Trip chat messages
 
 /**
  * Root Route
@@ -131,6 +133,7 @@ app.get("/", (req, res) => {
       attractions: "/api/attractions",
       provinces: "/api/provinces",
       places: "/api/places",
+      chat: "/api/chat",
     },
   });
 });

@@ -1,15 +1,15 @@
-import rateLimit from 'express-rate-limit';
-import { HTTP_STATUS } from '../utils/constants.js';
+import rateLimit from "express-rate-limit";
+import { HTTP_STATUS } from "../utils/constants.js";
 
 /**
- * General rate limiter - 100 requests per 15 minutes
+ * General rate limiter - 500 requests per 15 minutes (increased for development)
  */
 export const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 500,
   message: {
     success: false,
-    message: 'Too many requests, please try again later',
+    message: "Too many requests, please try again later",
   },
   statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
   standardHeaders: true,
@@ -24,7 +24,7 @@ export const authLimiter = rateLimit({
   max: 5,
   message: {
     success: false,
-    message: 'Too many authentication attempts, please try again later',
+    message: "Too many authentication attempts, please try again later",
   },
   statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
   skipSuccessfulRequests: true,
@@ -38,7 +38,7 @@ export const otpLimiter = rateLimit({
   max: 3,
   message: {
     success: false,
-    message: 'Too many OTP requests, please try again later',
+    message: "Too many OTP requests, please try again later",
   },
   statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
 });
@@ -51,7 +51,7 @@ export const passwordResetLimiter = rateLimit({
   max: 3,
   message: {
     success: false,
-    message: 'Too many password reset requests, please try again later',
+    message: "Too many password reset requests, please try again later",
   },
   statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
 });

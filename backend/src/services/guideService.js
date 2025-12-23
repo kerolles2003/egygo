@@ -138,14 +138,21 @@ class GuideService {
       try {
         const Province = mongoose.model("Province");
         const firstProvince = await Province.findById(normalizedProvinces[0]);
-        if (firstProvince && firstProvince.location && firstProvince.location.coordinates) {
+        if (
+          firstProvince &&
+          firstProvince.location &&
+          firstProvince.location.coordinates
+        ) {
           locationData = {
             type: "Point",
             coordinates: firstProvince.location.coordinates,
           };
         }
       } catch (err) {
-        console.warn("Failed to set default location from province:", err.message);
+        console.warn(
+          "Failed to set default location from province:",
+          err.message
+        );
       }
     }
 

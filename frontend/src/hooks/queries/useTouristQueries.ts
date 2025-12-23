@@ -75,6 +75,7 @@ export const useSelectGuide = () => {
             tripService.selectGuide(tripId, guideId),
         onSuccess: (_, { tripId }) => {
             queryClient.invalidateQueries({ queryKey: ['tourist', 'trips', tripId] });
+            queryClient.invalidateQueries({ queryKey: ['trips', tripId] }); // Also invalidate trip details query
         },
     });
 };

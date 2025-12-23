@@ -1,28 +1,74 @@
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { usePublicGuide } from '../hooks/queries/useGuideQueries';
 import { useSelectGuide } from '../hooks/queries/useTouristQueries';
-import { Star, MapPin, Globe, Award, Briefcase, ArrowLeft, CheckCircle, Map } from 'lucide-react';
-import type { Guide, Province } from '../types';
+import { useTripDetails } from '../hooks/queries/useTripQueries';
+import { Star, MapPin, Globe, Award, Briefcase, ArrowLeft, CheckCircle, Map, MessageCircle, Video } from 'lucide-react';
+import type { Guide, Province, Trip } from '../types';
+import { TripChat } from '../components/chat/TripChat';
+import { useState } from 'react';
 
 export default function GuideDetailPage() {
     const { id } = useParams<{ id: string }>();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const selectForTripId = searchParams.get('selectForTrip');
+    const [showChat, setShowChat] = useState(false);
+    const [isSelectingForChat, setIsSelectingForChat] = useState(false);
     
     const { data, isLoading, error } = usePublicGuide(id || '');
+    const { data: tripData, refetch: refetchTrip } = useTripDetails(selectForTripId || '');
     const selectGuide = useSelectGuide();
 
     const guide = data?.data as Guide | undefined;
     const safeGuide: Guide | undefined = guide;
+    const trip = tripData?.data as Trip | undefined;
 
     const handleSelectForTrip = async () => {
         if (!guide || !selectForTripId) return;
+        
+        // Check if this guide is already selected
+        const isGuideSelected = trip?.selectedGuide?._id === guide._id || trip?.selectedGuide === guide._id || 
+                               trip?.guide?._id === guide._id || trip?.guide === guide._id;
+        
+        if (isGuideSelected) {
+            // Guide already selected, just navigate to call page
+            navigate('/trips/' + selectForTripId + '/call');
+            return;
+        }
+        
         try {
             await selectGuide.mutateAsync({ tripId: selectForTripId, guideId: guide._id });
             navigate('/trips/' + selectForTripId + '/call');
         } catch (err) {
             console.error('Failed to select guide:', err);
+            alert('Failed to select guide. Please try again.');
+        }
+    };
+
+    const handleOpenChat = async () => {
+        if (!guide || !selectForTripId) return;
+        
+        // Check if this guide is already selected
+        const isGuideSelected = trip?.selectedGuide?._id === guide._id || trip?.selectedGuide === guide._id || 
+                               trip?.guide?._id === guide._id || trip?.guide === guide._id;
+        
+        if (!isGuideSelected) {
+            // Select guide first, then open chat
+            try {
+                setIsSelectingForChat(true);
+                await selectGuide.mutateAsync({ tripId: selectForTripId, guideId: guide._id });
+                // Refetch trip data to get updated selectedGuide
+                await refetchTrip();
+                setShowChat(true);
+            } catch (err) {
+                console.error('Failed to select guide:', err);
+                alert('Failed to start chat. Please try again.');
+            } finally {
+                setIsSelectingForChat(false);
+            }
+        } else {
+            // Guide already selected, just open chat
+            setShowChat(true);
         }
     };
 
@@ -124,13 +170,24 @@ export default function GuideDetailPage() {
                                     <span className="text-sm text-gray-600 font-medium">per hour</span>
                                 </div>
                                 {selectForTripId ? (
-                                    <button
-                                        onClick={handleSelectForTrip}
-                                        disabled={selectGuide.isPending}
-                                        className="px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-2xl font-bold hover:from-green-600 hover:to-emerald-700 transition-all shadow-xl shadow-green-500/30 w-full disabled:opacity-50"
-                                    >
-                                        {selectGuide.isPending ? 'Selecting...' : 'Select for Trip'}
-                                    </button>
+                                    <div className="flex flex-col gap-3 w-full">
+                                        <button
+                                            onClick={handleSelectForTrip}
+                                            disabled={selectGuide.isPending || isSelectingForChat}
+                                            className="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition-all shadow-lg shadow-green-500/30 w-full disabled:opacity-50 flex items-center justify-center gap-2"
+                                        >
+                                            <Video className="w-5 h-5" />
+                                            {selectGuide.isPending ? 'Starting...' : 'Video Call'}
+                                        </button>
+                                        <button
+                                            onClick={handleOpenChat}
+                                            disabled={selectGuide.isPending || isSelectingForChat}
+                                            className="px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl font-bold hover:from-amber-600 hover:to-orange-600 transition-all shadow-lg shadow-amber-500/30 w-full disabled:opacity-50 flex items-center justify-center gap-2"
+                                        >
+                                            <MessageCircle className="w-5 h-5" />
+                                            {isSelectingForChat ? 'Opening...' : 'Chat First'}
+                                        </button>
+                                    </div>
                                 ) : (
                                     <button className="px-8 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-2xl font-bold hover:from-amber-600 hover:to-orange-600 transition-all shadow-xl shadow-amber-500/30 w-full">
                                         Book This Guide
@@ -261,6 +318,15 @@ export default function GuideDetailPage() {
                     </div>
                 </div>
             </div>
+            
+            {/* Chat Modal */}
+            {selectForTripId && trip && showChat && (
+                <TripChat 
+                    trip={trip} 
+                    isOpen={showChat} 
+                    onClose={() => setShowChat(false)} 
+                />
+            )}
         </div>
     );
 }

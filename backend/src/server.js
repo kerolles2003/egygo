@@ -1,8 +1,10 @@
 import "dotenv/config"; // Load env vars immediately
+import { createServer } from "http";
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
 import { configureCloudinary } from "./config/cloudinary.js";
 import { initializeMailer } from "./utils/mailer.js";
+import { initializeSocketServer } from "./sockets/index.js";
 
 // Validate required environment variables
 const requiredEnvVars = [
@@ -26,6 +28,9 @@ if (missingEnvVars.length > 0) {
 
 const PORT = process.env.PORT || 5001;
 
+// Create HTTP server for both Express and Socket.io
+const httpServer = createServer(app);
+
 /**
  * Start Server
  */
@@ -40,13 +45,18 @@ const startServer = async () => {
     // Initialize email transporter
     initializeMailer();
 
-    // Start Express server
-    app.listen(PORT, () => {
+    // Initialize Socket.io server
+    const io = initializeSocketServer(httpServer);
+    console.log("💬 Socket.io server initialized");
+
+    // Start HTTP server (handles both Express and Socket.io)
+    httpServer.listen(PORT, () => {
       console.log(`\n🚀 LocalGuide Server running on port ${PORT}`);
       console.log(`📍 Environment: ${process.env.NODE_ENV || "development"}`);
       console.log(`🔗 API URL: http://localhost:${PORT}`);
+      console.log(`💬 Socket.io URL: ws://localhost:${PORT}`);
       console.log(`💚 Health check: http://localhost:${PORT}/health`);
-      console.log(`💚 Health check: http://localhost:${PORT}/api-docs\n`);
+      console.log(`💚 API Docs: http://localhost:${PORT}/api-docs\n`);
     });
   } catch (error) {
     console.error("Failed to start server:", error);

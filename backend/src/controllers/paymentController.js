@@ -95,8 +95,10 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
         return res.status(HTTP_STATUS.OK).json({
           success: true,
           message: "Checkout session already exists",
-          checkoutUrl: existingSession.url,
-          sessionId: existingSession.id,
+          data: {
+            checkoutUrl: existingSession.url,
+            sessionId: existingSession.id,
+          },
         });
       }
 
@@ -157,12 +159,14 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
         touristId: touristId.toString(),
         guideId: trip.selectedGuide?._id?.toString() || "",
       },
-      success_url: (process.env.STRIPE_SUCCESS_URL || 
-        `${process.env.FRONTEND_URL}/trips/{tripId}/payment/success?session_id={CHECKOUT_SESSION_ID}`)
-        .replace('{tripId}', tripId),
-      cancel_url: (process.env.STRIPE_CANCEL_URL || 
-        `${process.env.FRONTEND_URL}/trips/{tripId}/payment/cancel`)
-        .replace('{tripId}', tripId),
+      success_url: (
+        process.env.STRIPE_SUCCESS_URL ||
+        `${process.env.FRONTEND_URL}/trips/{tripId}/payment/success?session_id={CHECKOUT_SESSION_ID}`
+      ).replace("{tripId}", tripId),
+      cancel_url: (
+        process.env.STRIPE_CANCEL_URL ||
+        `${process.env.FRONTEND_URL}/trips/{tripId}/payment/cancel`
+      ).replace("{tripId}", tripId),
       customer_email: trip.tourist.email,
     });
 
@@ -180,8 +184,10 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       message: "Checkout session created successfully",
-      checkoutUrl: session.url,
-      sessionId: session.id,
+      data: {
+        checkoutUrl: session.url,
+        sessionId: session.id,
+      },
     });
   } catch (error) {
     console.error(
@@ -286,17 +292,25 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
       // Atomic Update
       const updateResult = await Trip.updateOne(
         { _id: tripId, status: trip.status },
-        { 
+        {
           status: TRIP_STATES.CONFIRMED,
           paymentStatus: "paid",
-          stripePaymentIntentId: session.payment_intent
+          stripePaymentIntentId: session.payment_intent,
         }
       );
 
       if (updateResult.modifiedCount === 0) {
-        console.warn(`[PAYMENT] Trip ${tripId} status changed during payment processing (race condition)`);
+        console.warn(
+          `[PAYMENT] Trip ${tripId} status changed during payment processing (race condition)`
+        );
         // We still return 200 to Stripe, but log error
-        return res.status(HTTP_STATUS.OK).json({ success: true, message: "Payment processed but status update skipped due to race condition" });
+        return res
+          .status(HTTP_STATUS.OK)
+          .json({
+            success: true,
+            message:
+              "Payment processed but status update skipped due to race condition",
+          });
       }
 
       console.log(

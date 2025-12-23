@@ -9,6 +9,7 @@ import { TripListPage } from './pages/trips/TripListPage';
 import { TripDetailPage } from './pages/trips/TripDetailPage';
 import { CreateTripPage } from './pages/trips/CreateTripPage';
 import { TripGuidesPage } from './pages/trips/TripGuidesPage';
+import { PaymentSuccessPage } from './pages/trips/PaymentSuccessPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { GuideDashboard } from './pages/guide/GuideDashboard';
 import { GuideApplyPage } from './pages/guide/GuideApplyPage';
@@ -48,6 +49,7 @@ function App() {
           <Route path="trips" element={<TripListPage />} />
           <Route path="trips/create" element={<CreateTripPage />} />
           <Route path="trips/:tripId/guides" element={<TripGuidesPage />} />
+          <Route path="trips/:tripId/payment/success" element={<PaymentSuccessPage />} />
           <Route path="trips/:id" element={<TripDetailPage />} />
           <Route path="profile" element={<ProfilePage />} />
 

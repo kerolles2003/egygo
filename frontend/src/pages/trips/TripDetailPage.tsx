@@ -5,6 +5,8 @@ import { useGuideTrip, useAcceptTrip, useRejectTrip, useCompleteTrip, useGuideJo
 import { useAuth } from '../../features/auth/AuthContext';
 import { tripService } from '../../api/services/tripService';
 import type { Guide } from '../../types';
+import { MessageCircle } from 'lucide-react';
+import { TripChat } from '../../components/chat/TripChat';
 
 export const TripDetailPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -12,6 +14,7 @@ export const TripDetailPage = () => {
     const { user } = useAuth();
     const isTourist = user?.role === 'tourist';
     const [paymentLoading, setPaymentLoading] = useState(false);
+    const [showChat, setShowChat] = useState(false);
 
     // Hooks must be called unconditionally
     const { data: touristTrip, isLoading: loadingTourist } = useTouristTrip(id!, { enabled: isTourist });
@@ -38,6 +41,15 @@ export const TripDetailPage = () => {
 
     if (isLoading) return <div>Loading details...</div>;
     if (!trip) return <div>Trip not found</div>;
+
+    // Debug logging for payment button visibility
+    console.log('[TripDetail] Debug payment button:', {
+        isTourist,
+        status: trip.status,
+        paymentStatus: trip.paymentStatus,
+        negotiatedPrice: trip.negotiatedPrice,
+        shouldShowPayButton: isTourist && trip.status === 'awaiting_payment' && trip.paymentStatus !== 'paid'
+    });
 
     const handleCancel = async () => {
         if (confirm('Are you sure you want to cancel this trip?')) {
@@ -163,7 +175,16 @@ export const TripDetailPage = () => {
         setPaymentLoading(true);
         try {
             console.log('[Payment] Creating checkout session for trip:', trip._id);
+            console.log('[Payment] Trip data:', {
+                status: trip.status,
+                paymentStatus: trip.paymentStatus,
+                negotiatedPrice: trip.negotiatedPrice,
+                selectedGuide: trip.selectedGuide
+            });
+            
             const response = await tripService.createCheckoutSession(trip._id);
+            
+            console.log('[Payment] Full response:', response);
             
             if (response.success && response.data?.checkoutUrl) {
                 console.log('[Payment] Redirecting to Stripe Checkout:', response.data.checkoutUrl);
@@ -175,7 +196,8 @@ export const TripDetailPage = () => {
                 setPaymentLoading(false);
             }
         } catch (error: any) {
-            console.error('[Payment] Failed to create checkout session:', error);
+            console.error('[Payment] Full error object:', error);
+            console.error('[Payment] Error response:', error?.response);
             
             let errorMessage = 'Failed to create payment session. Please try again.';
             
@@ -185,6 +207,7 @@ export const TripDetailPage = () => {
                 errorMessage = error.message;
             }
             
+            console.error('[Payment] Error message:', errorMessage);
             alert(errorMessage);
             setPaymentLoading(false);
         }
@@ -330,6 +353,13 @@ export const TripDetailPage = () => {
                                 >
                                     {initiateCall.isPending ? 'Starting Call...' : 'Start Call'}
                                 </button>
+                                <button
+                                    onClick={() => setShowChat(true)}
+                                    className="mt-4 sm:mt-0 sm:ml-4 bg-amber-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 shadow-lg flex items-center gap-2"
+                                >
+                                    <MessageCircle className="w-5 h-5" />
+                                    Chat with Guide
+                                </button>
                             </div>
                         </div>
                     )}
@@ -344,6 +374,13 @@ export const TripDetailPage = () => {
                                         The tourist needs to initiate the call. You will be notified when they start the call.
                                     </p>
                                 </div>
+                                <button
+                                    onClick={() => setShowChat(true)}
+                                    className="mt-4 bg-amber-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 shadow-lg flex items-center gap-2"
+                                >
+                                    <MessageCircle className="w-5 h-5" />
+                                    Chat with Tourist
+                                </button>
                             </div>
                         </div>
                     )}
@@ -552,6 +589,15 @@ export const TripDetailPage = () => {
                     </div>
                 </dl>
             </div>
+            
+            {/* Chat Modal - Show for both tourist and guide when guide is selected */}
+            {trip.selectedGuide && (
+                <TripChat 
+                    trip={trip} 
+                    isOpen={showChat} 
+                    onClose={() => setShowChat(false)} 
+                />
+            )}
         </div>
     );
 };

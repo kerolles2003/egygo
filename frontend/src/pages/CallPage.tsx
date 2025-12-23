@@ -4,7 +4,9 @@ import AgoraRTC from 'agora-rtc-sdk-ng';
 import type { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
 import { callService } from '../api/services/callService';
 import { tripService } from '../api/services/tripService';
-import { Mic, MicOff, Video, VideoOff, PhoneOff, X } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, PhoneOff, X, MessageCircle } from 'lucide-react';
+import { TripChat } from '../components/chat/TripChat';
+import type { Trip } from '../types';
 
 // Disable Agora logs and stats collection globally to prevent ad-blocker issues
 AgoraRTC.disableLogUpload();
@@ -31,9 +33,50 @@ export const CallPage = () => {
     const [negotiatedPrice, setNegotiatedPrice] = useState('');
     const [isEnding, setIsEnding] = useState(false);
 
+    // State for Chat
+    const [showChat, setShowChat] = useState(false);
+    const [trip, setTrip] = useState<Trip | null>(null);
+    const [chatAvailable, setChatAvailable] = useState(false);
+
     const client = useRef<IAgoraRTCClient | null>(null);
     const localTracksRef = useRef<{ audio: IMicrophoneAudioTrack | null; video: ICameraVideoTrack | null }>({ audio: null, video: null });
     const hasJoinedRef = useRef(false);
+
+    // Effect to fetch trip data and check chat availability
+    useEffect(() => {
+        const fetchTrip = async () => {
+            if (paramTripId) {
+                try {
+                    const tripResponse = await tripService.getTrip(paramTripId);
+                    if (tripResponse.success && tripResponse.data) {
+                        setTrip(tripResponse.data);
+                        
+                        // Check if chat should be available
+                        const chatAllowedStates = [
+                            'awaiting_call', 'in_call', 'pending_confirmation',
+                            'awaiting_payment', 'confirmed', 'in_progress', 'completed'
+                        ];
+                        const hasGuideSelected = !!(tripResponse.data.selectedGuide);
+                        const statusAllowsChat = chatAllowedStates.includes(tripResponse.data.status);
+                        const chatAvail = hasGuideSelected && statusAllowsChat;
+                        
+                        console.log('[CallPage] Chat availability check:', {
+                            tripId: tripResponse.data._id,
+                            status: tripResponse.data.status,
+                            hasGuideSelected,
+                            statusAllowsChat,
+                            chatAvailable: chatAvail
+                        });
+                        
+                        setChatAvailable(chatAvail);
+                    }
+                } catch (error) {
+                    console.error('Failed to fetch trip:', error);
+                }
+            }
+        };
+        fetchTrip();
+    }, [paramTripId]);
 
     // Effect to initiate call if tripId is provided but no callId
     useEffect(() => {
@@ -515,7 +558,25 @@ export const CallPage = () => {
                 <button onClick={toggleCamera} className={`p-4 rounded-full ${cameraOn ? 'bg-gray-600 hover:bg-gray-500' : 'bg-red-600 hover:bg-red-700'} text-white transition-colors`}>
                     {cameraOn ? <Video /> : <VideoOff />}
                 </button>
+                {chatAvailable && (
+                    <button 
+                        onClick={() => setShowChat(true)} 
+                        className="p-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white transition-colors"
+                        title="Open Chat"
+                    >
+                        <MessageCircle />
+                    </button>
+                )}
             </div>
+
+            {/* Trip Chat */}
+            {chatAvailable && trip && (
+                <TripChat 
+                    trip={trip} 
+                    isOpen={showChat} 
+                    onClose={() => setShowChat(false)} 
+                />
+            )}
 
             {/* End Call Modal */}
             {showEndModal && (
