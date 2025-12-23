@@ -120,7 +120,13 @@ export interface Trip {
     itinerary?: TripItineraryItem[];
     candidateGuides?: Guide[] | string[];
     callSessions?: CallSession[];
-    callId?: string; // Active call ID for the trip
+    callId?: string; // Active call ID for the trip (legacy field, check meta.callId instead)
+    meta?: {
+        callId?: string;
+        createdFromPlaceId?: string;
+        agreementSource?: string;
+        agreementNote?: string;
+    };
     createdAt: string;
     updatedAt: string;
 }

@@ -192,12 +192,15 @@ export const TripDetailPage = () => {
 
     const handleGuideJoinCall = async () => {
         try {
-            if (!trip.callId) {
+            // Get callId from either meta.callId or the latest callSession
+            const callId = trip.meta?.callId || trip.callSessions?.[trip.callSessions.length - 1]?.callId;
+            
+            if (!callId) {
                 alert("No active call found for this trip");
                 return;
             }
-            await guideJoinCall.mutateAsync(trip.callId);
-            navigate(`/calls/${trip.callId}?tripId=${trip._id}`);
+            await guideJoinCall.mutateAsync(callId);
+            navigate(`/calls/${callId}?tripId=${trip._id}`);
         } catch (error) {
             console.error("Failed to join call", error);
             alert("Failed to join call");
@@ -332,7 +335,7 @@ export const TripDetailPage = () => {
                     )}
 
                     {/* Call Join Section - Guide */}
-                    {!isTourist && trip.status === 'awaiting_call' && !trip.callId && (
+                    {!isTourist && trip.status === 'awaiting_call' && !(trip.meta?.callId || trip.callSessions?.[trip.callSessions.length - 1]?.callId) && (
                         <div className="py-4 sm:py-5 sm:px-6 bg-yellow-50 border-t border-yellow-100">
                             <div className="flex flex-col items-center justify-center text-center">
                                 <div>
@@ -345,7 +348,7 @@ export const TripDetailPage = () => {
                         </div>
                     )}
 
-                    {!isTourist && (trip.status === 'awaiting_call' || trip.status === 'in_call') && trip.callId && (
+                    {!isTourist && (trip.status === 'awaiting_call' || trip.status === 'in_call') && (trip.meta?.callId || trip.callSessions?.[trip.callSessions.length - 1]?.callId) && (
                         <div className="py-4 sm:py-5 sm:px-6 bg-green-50 border-t border-green-100">
                             <div className="flex flex-col sm:flex-row items-center justify-between">
                                 <div>

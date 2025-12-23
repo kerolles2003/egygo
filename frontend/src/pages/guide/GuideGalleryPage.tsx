@@ -46,7 +46,7 @@ export const GuideGalleryPage = () => {
         } catch (err: unknown) {
             const error = err as { response?: { data?: { message?: string } } };
             setError(error.response?.data?.message || 'Failed to upload images');
-            setTimeout(() => setError(null), 5000);
+            setTimeout(() => setError(null), 5001);
             throw err; // Re-throw to let the upload component handle it
         }
     };
@@ -60,7 +60,7 @@ export const GuideGalleryPage = () => {
         } catch (err: unknown) {
             const error = err as { response?: { data?: { message?: string } } };
             setError(error.response?.data?.message || 'Failed to delete image');
-            setTimeout(() => setError(null), 5000);
+            setTimeout(() => setError(null), 5001);
             throw err;
         }
     };

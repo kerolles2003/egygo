@@ -4,7 +4,7 @@ This guide explains how to test the patched "Accept Trip" flow.
 
 ## Prerequisites
 
-- Backend running on `http://localhost:5000`
+- Backend running on `http://localhost:5001`
 - A valid Guide Token (login as a guide to get this)
 - A Trip ID that is in `pending` or `pending_confirmation` status and assigned to that guide.
 
@@ -15,7 +15,7 @@ This guide explains how to test the patched "Accept Trip" flow.
 Login as a guide:
 
 ```bash
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://localhost:5001/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email": "guide@example.com", "password": "password123"}'
 ```
@@ -32,7 +32,7 @@ Ensure the trip has `guide` or `selectedGuide` set to the Guide's ID.
 Replace `<GUIDE_TOKEN>` and `<TRIP_ID>` below:
 
 ```bash
-curl -X PUT "http://localhost:5000/api/guide/trips/<TRIP_ID>/accept" \
+curl -X PUT "http://localhost:5001/api/guide/trips/<TRIP_ID>/accept" \
   -H "Authorization: Bearer <GUIDE_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{}'

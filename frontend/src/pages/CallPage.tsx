@@ -87,6 +87,38 @@ export const CallPage = () => {
         let mounted = true;
         let isJoining = false;
         let isJoined = false;
+        let statusCheckInterval: NodeJS.Timeout | null = null;
+
+        const checkCallStatus = async () => {
+            try {
+                const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/calls/${activeCallId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.data?.status === 'ended' && mounted) {
+                        console.log('Call has been ended, navigating away...');
+                        if (statusCheckInterval) clearInterval(statusCheckInterval);
+                        
+                        alert('The call has been ended by the other participant.');
+                        
+                        // Cleanup
+                        if (client.current) {
+                            await client.current.leave().catch(() => {});
+                        }
+                        
+                        const tripId = paramTripId || new URLSearchParams(location.search).get('tripId');
+                        if (tripId) navigate(`/trips/${tripId}`);
+                        else navigate('/trips');
+                    }
+                }
+            } catch (e) {
+                console.error('Error checking call status:', e);
+            }
+        };
 
         const joinCall = async () => {
             try {
@@ -123,8 +155,10 @@ export const CallPage = () => {
                     }
                 });
 
-                client.current.on('user-left', (user) => {
+                client.current.on('user-left', async (user) => {
+                    console.log('Remote user left the call');
                     setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
+                    // Note: Status check will be handled by the periodic interval
                 });
 
                 // Handle connection state changes and errors
@@ -186,6 +220,9 @@ export const CallPage = () => {
                         setLocalAudioTrack(audioTrack);
                         setLocalVideoTrack(videoTrack);
                         await client.current.publish([audioTrack, videoTrack]);
+                        
+                        // Start periodic status checking to detect if call was ended by other party
+                        statusCheckInterval = setInterval(checkCallStatus, 3000); // Check every 3 seconds
                     } else {
                         audioTrack.close();
                         videoTrack.close();
@@ -262,6 +299,12 @@ export const CallPage = () => {
 
         return () => {
             mounted = false;
+            
+            // Clear status check interval
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+                statusCheckInterval = null;
+            }
             
             // Cleanup function to be called asynchronously
             const cleanup = async () => {

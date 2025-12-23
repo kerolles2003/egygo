@@ -17,7 +17,7 @@ import fetch from "node-fetch";
 
 dotenv.config();
 
-const BACKEND_URL = process.env.BASE_URL || "http://localhost:5000";
+const BACKEND_URL = process.env.BASE_URL || "http://localhost:5001";
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 console.log("🧪 Testing Stripe Webhook Flow\n");

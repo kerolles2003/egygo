@@ -132,6 +132,23 @@ class GuideService {
         .map((id) => new mongoose.Types.ObjectId(id));
     }
 
+    // Set default location based on first province (if available)
+    let locationData = null;
+    if (normalizedProvinces.length > 0) {
+      try {
+        const Province = mongoose.model("Province");
+        const firstProvince = await Province.findById(normalizedProvinces[0]);
+        if (firstProvince && firstProvince.location && firstProvince.location.coordinates) {
+          locationData = {
+            type: "Point",
+            coordinates: firstProvince.location.coordinates,
+          };
+        }
+      } catch (err) {
+        console.warn("Failed to set default location from province:", err.message);
+      }
+    }
+
     // Create guide profile
     const guide = await guideRepository.create({
       user: userId,
@@ -143,6 +160,7 @@ class GuideService {
       provinces: normalizedProvinces,
       documents,
       photo: photoData,
+      location: locationData,
       rating: 0,
       isVerified: false,
       canEnterArchaeologicalSites: false,

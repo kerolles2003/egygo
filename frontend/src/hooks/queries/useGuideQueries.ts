@@ -126,7 +126,7 @@ export const useIncomingCalls = (enabled: boolean = true) => {
     return useQuery({
         queryKey: ['guide', 'calls', 'incoming'],
         queryFn: guideService.getIncomingCalls,
-        refetchInterval: 5000, // Poll every 5 seconds
+        refetchInterval: 5001, // Poll every 5 seconds
         enabled,
     });
 };

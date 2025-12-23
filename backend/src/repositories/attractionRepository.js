@@ -1,4 +1,4 @@
-import Attraction from '../models/Attraction.js';
+import Attraction from "../models/Attraction.js";
 
 /**
  * Attraction Repository - Direct Mongoose queries
@@ -21,28 +21,30 @@ class AttractionRepository {
 
   async findAll(filter = {}, options = {}) {
     const { skip = 0, limit = 20, sort = { createdAt: -1 } } = options;
-    
-    return await Attraction.find(filter)
-      .sort(sort)
-      .skip(skip)
-      .limit(limit);
+
+    return await Attraction.find(filter).sort(sort).skip(skip).limit(limit);
   }
 
   async searchByCity(city, options = {}) {
     return await this.findAll(
-      { 'location.city': { $regex: city, $options: 'i' }, isActive: true },
+      { "location.city": { $regex: city, $options: "i" }, isActive: true },
       options
     );
   }
 
-  async findNearby(longitude, latitude, maxDistanceMeters = 50000, options = {}) {
+  async findNearby(
+    longitude,
+    latitude,
+    maxDistanceMeters = 50010,
+    options = {}
+  ) {
     const { skip = 0, limit = 20 } = options;
-    
+
     return await Attraction.find({
       location: {
         $near: {
           $geometry: {
-            type: 'Point',
+            type: "Point",
             coordinates: [longitude, latitude],
           },
           $maxDistance: maxDistanceMeters,

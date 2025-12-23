@@ -29,7 +29,7 @@ console.log(
     process.env.STRIPE_WEBHOOK_SECRET ? "✓ Set" : "✗ Missing"
   }`
 );
-console.log(`   PORT: ${process.env.PORT || 5000}`);
+console.log(`   PORT: ${process.env.PORT || 5001}`);
 
 if (!process.env.STRIPE_SECRET_KEY) {
   console.error("\n❌ STRIPE_SECRET_KEY is not configured in .env");
@@ -66,7 +66,7 @@ console.log("     - payment_intent.succeeded (optional)");
 console.log("\n📝 Next Steps:");
 console.log("   1. Start your backend server: npm run dev");
 console.log("   2. Use Stripe CLI to forward webhook events:");
-console.log("      stripe listen --forward-to localhost:5000/webhook/stripe");
+console.log("      stripe listen --forward-to localhost:5001/webhook/stripe");
 console.log("   3. Trigger test payment to verify webhook handling");
 console.log("   4. Check server logs for [PAYMENT_DEBUG] messages");
 
