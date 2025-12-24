@@ -3,6 +3,7 @@ import Trip from "../models/Trip.js";
 import { asyncHandler } from "../middlewares/errorHandler.js";
 import { HTTP_STATUS } from "../utils/constants.js";
 import { TRIP_STATES, validateTransition } from "../utils/tripStateMachine.js";
+import { emitTripStatusUpdate } from "../sockets/tripSocketEmitter.js";
 
 // Initialize Stripe with secret key
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
@@ -304,18 +305,22 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
           `[PAYMENT] Trip ${tripId} status changed during payment processing (race condition)`
         );
         // We still return 200 to Stripe, but log error
-        return res
-          .status(HTTP_STATUS.OK)
-          .json({
-            success: true,
-            message:
-              "Payment processed but status update skipped due to race condition",
-          });
+        return res.status(HTTP_STATUS.OK).json({
+          success: true,
+          message:
+            "Payment processed but status update skipped due to race condition",
+        });
       }
 
       console.log(
         `[PAYMENT_DEBUG] Trip ${tripId} confirmed. Payment Intent: ${session.payment_intent}`
       );
+
+      // Fetch updated trip and emit status change (NON-BLOCKING)
+      const updatedTrip = await Trip.findById(tripId);
+      if (updatedTrip) {
+        emitTripStatusUpdate(updatedTrip);
+      }
 
       return res.status(HTTP_STATUS.OK).json({
         success: true,

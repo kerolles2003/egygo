@@ -1,9 +1,11 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTouristTrip, useCancelTrip as useTouristCancelTrip, useTripGuides, useSelectGuide, useInitiateCall } from '../../hooks/queries/useTouristQueries';
 import { useGuideTrip, useAcceptTrip, useRejectTrip, useCompleteTrip, useGuideJoinCall, useCancelTrip as useGuideCancelTrip, useProposeChange } from '../../hooks/queries/useGuideQueries';
 import { useAuth } from '../../features/auth/AuthContext';
 import { tripService } from '../../api/services/tripService';
+import { useTripSocket } from '../../hooks/useTripSocket';
 import type { Guide } from '../../types';
 import { MessageCircle } from 'lucide-react';
 import { TripChat } from '../../components/chat/TripChat';
@@ -12,6 +14,7 @@ export const TripDetailPage = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const { user } = useAuth();
+    const queryClient = useQueryClient();
     const isTourist = user?.role === 'tourist';
     const [paymentLoading, setPaymentLoading] = useState(false);
     const [showChat, setShowChat] = useState(false);
@@ -21,6 +24,38 @@ export const TripDetailPage = () => {
     const { data: guideTrip, isLoading: loadingGuide } = useGuideTrip(id!, { enabled: !isTourist });
 
     const trip = isTourist ? touristTrip?.data : guideTrip?.data;
+
+    // Get token for socket authentication
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+
+    // Setup real-time socket connection for trip status updates
+    useTripSocket({
+        tripId: id!,
+        token,
+        enabled: !!id && !!trip,
+        onStatusUpdate: (data) => {
+            console.log('[TripDetail] Real-time status update received:', data);
+            
+            // Update the trip in React Query cache
+            const queryKey = isTourist ? ['tourist', 'trips', id] : ['guide', 'trips', id];
+            
+            queryClient.setQueryData(queryKey, (oldData: any) => {
+                if (!oldData?.data) return oldData;
+                
+                return {
+                    ...oldData,
+                    data: {
+                        ...oldData.data,
+                        status: data.status,
+                        ...(data.paymentStatus && { paymentStatus: data.paymentStatus }),
+                        ...(data.confirmedAt && { confirmedAt: data.confirmedAt }),
+                        ...(data.cancelledAt && { cancelledAt: data.cancelledAt }),
+                        ...(data.cancelledBy && { cancelledBy: data.cancelledBy }),
+                    }
+                };
+            });
+        }
+    });
 
     // Fetch guides only if tourist and status is selecting_guide
     const { data: guidesData, isLoading: loadingGuides } = useTripGuides(id!, {

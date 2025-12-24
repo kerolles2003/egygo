@@ -1,11 +1,13 @@
 import { Server } from "socket.io";
 import { authenticateSocket } from "../middlewares/socketAuthMiddleware.js";
 import { initializeChatHandlers } from "./chatHandlers.js";
+import { initializeTripHandlers } from "./tripHandlers.js";
+import { setSocketInstance } from "./tripSocketEmitter.js";
 
 /**
  * Initialize Socket.io Server
  *
- * Sets up Socket.io with authentication and chat handlers
+ * Sets up Socket.io with authentication, chat handlers, and trip handlers
  *
  * @param {http.Server} httpServer - HTTP server instance
  * @returns {Server} Socket.io server instance
@@ -35,6 +37,9 @@ export const initializeSocketServer = (httpServer) => {
 
   console.log("[Socket.io] Server initialized");
 
+  // Register io instance for trip status emitter
+  setSocketInstance(io);
+
   // Apply authentication middleware to all connections
   io.use(authenticateSocket);
 
@@ -42,6 +47,9 @@ export const initializeSocketServer = (httpServer) => {
   io.on("connection", (socket) => {
     // Initialize chat handlers for this socket
     initializeChatHandlers(socket, io);
+
+    // Initialize trip handlers for this socket
+    initializeTripHandlers(socket, io);
   });
 
   // Handle server errors

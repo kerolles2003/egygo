@@ -53,36 +53,24 @@ export const useGuideTrip = (id: string, options?: { enabled?: boolean }) => {
 };
 
 export const useAcceptTrip = () => {
-    const queryClient = useQueryClient();
+    // Socket handles real-time status updates - no need to invalidate
     return useMutation({
         mutationFn: tripService.acceptTrip,
-        onSuccess: (_, id) => {
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
-        },
     });
 };
 
 export const useRejectTrip = () => {
-    const queryClient = useQueryClient();
+    // Socket handles real-time status updates - no need to invalidate
     return useMutation({
-        mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+        mutationFn: ({ id, reason }: { id, reason: string }) =>
             tripService.rejectTrip(id, reason),
-        onSuccess: (_, { id }) => {
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
-        },
     });
 };
 
 export const useCompleteTrip = () => {
-    const queryClient = useQueryClient();
+    // Socket handles real-time status updates - no need to invalidate
     return useMutation({
         mutationFn: guideService.completeTrip,
-        onSuccess: (_, id) => {
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
-        },
     });
 };
 
@@ -138,13 +126,9 @@ export const useGuideJoinCall = () => {
 };
 
 export const useCancelTrip = () => {
-    const queryClient = useQueryClient();
+    // Socket handles real-time status updates - no need to invalidate
     return useMutation({
         mutationFn: guideService.cancelTrip,
-        onSuccess: (_, id) => {
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips'] });
-            queryClient.invalidateQueries({ queryKey: ['guide', 'trips', id] });
-        },
     });
 };
 

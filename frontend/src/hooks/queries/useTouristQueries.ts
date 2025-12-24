@@ -81,13 +81,9 @@ export const useSelectGuide = () => {
 };
 
 export const useCancelTrip = () => {
-    const queryClient = useQueryClient();
+    // Socket handles real-time status updates - no need to invalidate
     return useMutation({
         mutationFn: touristService.cancelTrip,
-        onSuccess: (_, id) => {
-            queryClient.invalidateQueries({ queryKey: ['tourist', 'trips'] });
-            queryClient.invalidateQueries({ queryKey: ['tourist', 'trips', id] });
-        },
     });
 };
 

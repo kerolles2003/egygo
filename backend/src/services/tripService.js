@@ -1,18 +1,27 @@
-import mongoose from 'mongoose';
-import tripRepository from '../repositories/tripRepository.js';
-import guideRepository from '../repositories/guideRepository.js';
-import userRepository from '../repositories/userRepository.js';
-import attractionRepository from '../repositories/attractionRepository.js';
-import callRepository from '../repositories/callRepository.js';
-import notificationService from './notificationService.js';
-import { calculateDistance } from '../utils/haversine.js';
-import { ERROR_MESSAGES, SUCCESS_MESSAGES, TRIP_STATUS, TRIP_CANCELLATION_WINDOW_HOURS, AUDIT_ACTIONS } from '../utils/constants.js';
-import { logAudit } from '../utils/auditLogger.js';
+import mongoose from "mongoose";
+import tripRepository from "../repositories/tripRepository.js";
+import guideRepository from "../repositories/guideRepository.js";
+import userRepository from "../repositories/userRepository.js";
+import attractionRepository from "../repositories/attractionRepository.js";
+import callRepository from "../repositories/callRepository.js";
+import notificationService from "./notificationService.js";
+import { calculateDistance } from "../utils/haversine.js";
+import {
+  ERROR_MESSAGES,
+  SUCCESS_MESSAGES,
+  TRIP_STATUS,
+  TRIP_CANCELLATION_WINDOW_HOURS,
+  AUDIT_ACTIONS,
+} from "../utils/constants.js";
+import { logAudit } from "../utils/auditLogger.js";
+import { emitTripStatusUpdate } from "../sockets/tripSocketEmitter.js";
 
 // Environment configuration with defaults
-const AVERAGE_SPEED_KMH = parseFloat(process.env.AVERAGE_SPEED_KMH || '30');
-const SAFETY_BUFFER_MINUTES = parseFloat(process.env.SAFETY_BUFFER_MINUTES || '15');
-const SERVICE_FEE_PERCENT = parseFloat(process.env.SERVICE_FEE_PERCENT || '0');
+const AVERAGE_SPEED_KMH = parseFloat(process.env.AVERAGE_SPEED_KMH || "30");
+const SAFETY_BUFFER_MINUTES = parseFloat(
+  process.env.SAFETY_BUFFER_MINUTES || "15"
+);
+const SERVICE_FEE_PERCENT = parseFloat(process.env.SERVICE_FEE_PERCENT || "0");
 
 /**
  * Trip Service - Business logic for trip operations with multi-place itinerary support
@@ -24,7 +33,7 @@ class TripService {
    * @param {Array} params.itinerary - Array of { placeId, visitDurationMinutes }
    * @param {Date|String} params.startAt - Trip start time
    * @returns {Promise<Object>} { totalVisitMinutes, travelEstimateMinutes, totalMinutes, endAt }
-   * 
+   *
    * Algorithm:
    * 1. Fetch all place coordinates from database
    * 2. Calculate travel time between consecutive places using Haversine distance
@@ -35,26 +44,26 @@ class TripService {
   async estimatePreview({ itinerary, startAt }) {
     // Validate inputs
     if (!itinerary || itinerary.length === 0) {
-      const error = new Error('Itinerary must contain at least one place');
+      const error = new Error("Itinerary must contain at least one place");
       error.status = 400;
       throw error;
     }
 
     if (!startAt) {
-      const error = new Error('Start time is required');
+      const error = new Error("Start time is required");
       error.status = 400;
       throw error;
     }
 
     const startDate = new Date(startAt);
     if (isNaN(startDate.getTime())) {
-      const error = new Error('Invalid start date');
+      const error = new Error("Invalid start date");
       error.status = 400;
       throw error;
     }
 
     // Fetch all places to get coordinates
-    const placeIds = itinerary.map(item => item.placeId);
+    const placeIds = itinerary.map((item) => item.placeId);
     const places = await Promise.all(
       placeIds.map(async (placeId) => {
         const place = await attractionRepository.findById(placeId);
@@ -85,7 +94,9 @@ class TripService {
         const coords2 = place2.location.coordinates;
 
         if (!coords1 || !coords2 || coords1.length < 2 || coords2.length < 2) {
-          const error = new Error(`Invalid coordinates for place ${place1._id} or ${place2._id}`);
+          const error = new Error(
+            `Invalid coordinates for place ${place1._id} or ${place2._id}`
+          );
           error.status = 422;
           throw error;
         }
@@ -93,8 +104,10 @@ class TripService {
         // Calculate distance in km using Haversine
         // coordinates are [longitude, latitude], but haversine expects (lat, lon)
         const distanceKm = calculateDistance(
-          coords1[1], coords1[0], // lat1, lon1
-          coords2[1], coords2[0]  // lat2, lon2
+          coords1[1],
+          coords1[0], // lat1, lon1
+          coords2[1],
+          coords2[0] // lat2, lon2
         );
 
         // Convert to travel time in minutes
@@ -108,7 +121,9 @@ class TripService {
     }
 
     // Add overall safety buffer
-    const totalMinutes = Math.ceil(totalVisitMinutes + travelEstimateMinutes + SAFETY_BUFFER_MINUTES);
+    const totalMinutes = Math.ceil(
+      totalVisitMinutes + travelEstimateMinutes + SAFETY_BUFFER_MINUTES
+    );
 
     // Calculate end time
     const endAt = new Date(startDate.getTime() + totalMinutes * 60000);
@@ -123,13 +138,13 @@ class TripService {
 
   /**
    * Create a new trip with agreement validation (NEW FLOW)
-   * 
+   *
    * CRITICAL CHANGES:
    * - Guide is now REQUIRED (no cart-like behavior)
    * - CallId OR explicit agreement required
    * - negotiatedPrice is the source of truth
    * - Itinerary is optional (may be verbal agreement)
-   * 
+   *
    * @param {Object} params - Trip creation parameters
    * @param {String} params.touristId - Tourist user ID (required)
    * @param {String} params.guideId - Guide ID (required)
@@ -157,25 +172,27 @@ class TripService {
     callId,
     agreedByBoth,
     agreementNote,
-    createdFromPlaceId
+    createdFromPlaceId,
   }) {
     // === VALIDATION PHASE ===
 
     // 1. Validate required fields
     if (!guideId) {
-      const error = new Error('Guide is required - trips cannot be created without a guide assignment');
+      const error = new Error(
+        "Guide is required - trips cannot be created without a guide assignment"
+      );
       error.status = 422;
       throw error;
     }
 
     if (negotiatedPrice === undefined || negotiatedPrice === null) {
-      const error = new Error('negotiatedPrice is required');
+      const error = new Error("negotiatedPrice is required");
       error.status = 422;
       throw error;
     }
 
     if (negotiatedPrice < 0) {
-      const error = new Error('negotiatedPrice must be >= 0');
+      const error = new Error("negotiatedPrice must be >= 0");
       error.status = 422;
       throw error;
     }
@@ -183,15 +200,17 @@ class TripService {
     // 2. Validate agreement proof (callId OR explicit agreement)
     if (!callId && !agreedByBoth) {
       const error = new Error(
-        'Trip creation requires proof of agreement. Either provide callId (recommended) or set agreedByBoth=true with agreementNote explaining the verbal/manual agreement.'
+        "Trip creation requires proof of agreement. Either provide callId (recommended) or set agreedByBoth=true with agreementNote explaining the verbal/manual agreement."
       );
       error.status = 422;
-      error.code = 'AGREEMENT_REQUIRED';
+      error.code = "AGREEMENT_REQUIRED";
       throw error;
     }
 
     if (!callId && agreedByBoth && !agreementNote) {
-      const error = new Error('agreementNote is required when creating trip without callId');
+      const error = new Error(
+        "agreementNote is required when creating trip without callId"
+      );
       error.status = 422;
       throw error;
     }
@@ -199,22 +218,28 @@ class TripService {
     // 3. Validate startAt is in the future
     const startDate = new Date(startAt);
     if (isNaN(startDate.getTime())) {
-      const error = new Error('Invalid startAt date');
+      const error = new Error("Invalid startAt date");
       error.status = 400;
       throw error;
     }
 
     if (startDate <= new Date()) {
-      const error = new Error('startAt must be in the future');
+      const error = new Error("startAt must be in the future");
       error.status = 422;
       throw error;
     }
 
     // 4. Check for duplicate trips (deduplication)
     if (callId) {
-      const existingTrip = await tripRepository.findDuplicate(callId, touristId, startAt);
+      const existingTrip = await tripRepository.findDuplicate(
+        callId,
+        touristId,
+        startAt
+      );
       if (existingTrip) {
-        const error = new Error('A trip with this callId and time already exists');
+        const error = new Error(
+          "A trip with this callId and time already exists"
+        );
         error.status = 409;
         error.existingTripId = existingTrip._id;
         throw error;
@@ -226,7 +251,9 @@ class TripService {
     // 5. Validate guide exists
     const guide = await guideRepository.findById(guideId);
     if (!guide) {
-      const error = new Error(ERROR_MESSAGES.GUIDE_NOT_FOUND || 'Guide not found');
+      const error = new Error(
+        ERROR_MESSAGES.GUIDE_NOT_FOUND || "Guide not found"
+      );
       error.status = 404;
       throw error;
     }
@@ -234,7 +261,7 @@ class TripService {
     // 6. Validate tourist exists
     const tourist = await userRepository.findById(touristId);
     if (!tourist) {
-      const error = new Error('Tourist user not found');
+      const error = new Error("Tourist user not found");
       error.status = 404;
       throw error;
     }
@@ -244,7 +271,7 @@ class TripService {
     if (callId) {
       callSession = await callRepository.findById(callId);
       if (!callSession) {
-        const error = new Error('CallSession not found');
+        const error = new Error("CallSession not found");
         error.status = 404;
         throw error;
       }
@@ -254,14 +281,16 @@ class TripService {
         callSession.touristUser.toString() !== touristId.toString() ||
         callSession.guideUser.toString() !== guide.user._id.toString()
       ) {
-        const error = new Error('Tourist and guide must match the call participants');
+        const error = new Error(
+          "Tourist and guide must match the call participants"
+        );
         error.status = 422;
         throw error;
       }
 
       // Verify call ended successfully
-      if (callSession.status !== 'ended') {
-        const error = new Error('Call must be ended before creating trip');
+      if (callSession.status !== "ended") {
+        const error = new Error("Call must be ended before creating trip");
         error.status = 422;
         throw error;
       }
@@ -276,12 +305,16 @@ class TripService {
       // Validate itinerary items
       itinerary.forEach((item, index) => {
         if (!item.placeId) {
-          const error = new Error(`Itinerary item ${index}: placeId is required`);
+          const error = new Error(
+            `Itinerary item ${index}: placeId is required`
+          );
           error.status = 400;
           throw error;
         }
         if (!item.visitDurationMinutes || item.visitDurationMinutes < 1) {
-          const error = new Error(`Itinerary item ${index}: visitDurationMinutes must be at least 1`);
+          const error = new Error(
+            `Itinerary item ${index}: visitDurationMinutes must be at least 1`
+          );
           error.status = 400;
           throw error;
         }
@@ -297,7 +330,9 @@ class TripService {
       }
     } else if (totalDurationMinutes) {
       // Calculate endAt from totalDurationMinutes
-      calculatedEndAt = new Date(startDate.getTime() + totalDurationMinutes * 60000);
+      calculatedEndAt = new Date(
+        startDate.getTime() + totalDurationMinutes * 60000
+      );
     }
 
     // === CHECK GUIDE AVAILABILITY ===
@@ -307,13 +342,16 @@ class TripService {
         guideId,
         startDate,
         calculatedEndAt,
-        ['confirmed', 'in_progress']
+        ["confirmed", "in_progress"]
       );
 
       if (overlappingTrips.length > 0) {
-        const error = new Error(ERROR_MESSAGES.GUIDE_NOT_AVAILABLE || 'Guide is not available for this time slot');
+        const error = new Error(
+          ERROR_MESSAGES.GUIDE_NOT_AVAILABLE ||
+            "Guide is not available for this time slot"
+        );
         error.status = 409;
-        error.conflictingTrips = overlappingTrips.map(t => t._id);
+        error.conflictingTrips = overlappingTrips.map((t) => t._id);
         throw error;
       }
     }
@@ -355,25 +393,30 @@ class TripService {
 
     // Prepare meeting point data
     let meetingPointData = null;
-    if (meetingPoint && meetingPoint.coordinates && meetingPoint.coordinates.length === 2) {
+    if (
+      meetingPoint &&
+      meetingPoint.coordinates &&
+      meetingPoint.coordinates.length === 2
+    ) {
       meetingPointData = {
-        type: 'Point',
+        type: "Point",
         coordinates: meetingPoint.coordinates,
       };
     }
 
     // Format itinerary for database
-    const formattedItinerary = itinerary && itinerary.length > 0
-      ? itinerary.map(item => ({
-        place: item.placeId,
-        visitDurationMinutes: item.visitDurationMinutes,
-        notes: item.notes || undefined,
-        ticketRequired: item.ticketRequired || false,
-      }))
-      : [];
+    const formattedItinerary =
+      itinerary && itinerary.length > 0
+        ? itinerary.map((item) => ({
+            place: item.placeId,
+            visitDurationMinutes: item.visitDurationMinutes,
+            notes: item.notes || undefined,
+            ticketRequired: item.ticketRequired || false,
+          }))
+        : [];
 
     // Determine agreement source
-    const agreementSource = callId ? 'call' : 'manual';
+    const agreementSource = callId ? "call" : "manual";
 
     // Create trip document
     const tripData = {
@@ -389,8 +432,8 @@ class TripService {
       meetingAddress: meetingAddress || undefined,
       price: negotiatedPrice, // For backward compatibility
       priceBreakdown,
-      paymentStatus: 'unpaid',
-      status: 'pending',
+      paymentStatus: "unpaid",
+      status: "pending",
       meta: {
         createdFromPlaceId: createdFromPlaceId || undefined,
         agreementSource,
@@ -403,15 +446,17 @@ class TripService {
     // === POST-CREATION ACTIONS ===
 
     // Notify guide about new trip request
-    notificationService.notifyGuideNewTrip(guide, trip, tourist).catch(err => {
-      console.error('Failed to send trip notification:', err);
-    });
+    notificationService
+      .notifyGuideNewTrip(guide, trip, tourist)
+      .catch((err) => {
+        console.error("Failed to send trip notification:", err);
+      });
 
     // Log audit
     await logAudit({
       userId: touristId,
-      action: AUDIT_ACTIONS.CREATE_TRIP || 'create_trip',
-      resourceType: 'trip',
+      action: AUDIT_ACTIONS.CREATE_TRIP || "create_trip",
+      resourceType: "trip",
       resourceId: trip._id,
       details: {
         guideId,
@@ -428,7 +473,7 @@ class TripService {
    * Prepare trip payload from a completed call session
    * Helper method that suggests trip parameters based on call
    * Does NOT create the trip - returns suggested payload
-   * 
+   *
    * @param {String} callId - Call session ID
    * @param {String} touristId - Tourist user ID (for verification)
    * @returns {Promise<Object>} Suggested trip payload
@@ -437,36 +482,38 @@ class TripService {
     // Validate call exists
     const callSession = await callRepository.findById(callId);
     if (!callSession) {
-      const error = new Error('CallSession not found');
+      const error = new Error("CallSession not found");
       error.status = 404;
       throw error;
     }
 
     // Verify tourist is participant
     if (callSession.touristUser.toString() !== touristId.toString()) {
-      const error = new Error('You are not a participant in this call');
+      const error = new Error("You are not a participant in this call");
       error.status = 403;
       throw error;
     }
 
     // Verify call ended
-    if (callSession.status !== 'ended') {
-      const error = new Error('Call must be ended before converting to trip');
+    if (callSession.status !== "ended") {
+      const error = new Error("Call must be ended before converting to trip");
       error.status = 422;
       throw error;
     }
 
     // Verify both participants were present
-    if (!callSession.endReason || callSession.endReason === 'error') {
-      const error = new Error('Call did not complete successfully');
+    if (!callSession.endReason || callSession.endReason === "error") {
+      const error = new Error("Call did not complete successfully");
       error.status = 422;
       throw error;
     }
 
     // Get guide details
-    const guide = await guideRepository.findByUserId(callSession.guideUser.toString());
+    const guide = await guideRepository.findByUserId(
+      callSession.guideUser.toString()
+    );
     if (!guide) {
-      const error = new Error('Guide not found for this call');
+      const error = new Error("Guide not found for this call");
       error.status = 404;
       throw error;
     }
@@ -539,7 +586,7 @@ class TripService {
     };
 
     if (meetingPoint.coordinates && meetingPoint.coordinates.length === 2) {
-      meetingPointData.type = 'Point';
+      meetingPointData.type = "Point";
       meetingPointData.coordinates = meetingPoint.coordinates;
     }
 
@@ -558,8 +605,8 @@ class TripService {
     // Log audit
     await logAudit({
       userId: touristId,
-      action: 'create_trip',
-      resourceType: 'trip',
+      action: "create_trip",
+      resourceType: "trip",
       resourceId: trip._id,
       details: { guideId, startAt, durationHours, totalPrice },
       ipAddress,
@@ -614,7 +661,7 @@ class TripService {
       guideId,
       startAt,
       endAt,
-      ['confirmed', 'in_progress']
+      ["confirmed", "in_progress"]
     );
 
     return {
@@ -633,10 +680,12 @@ class TripService {
    * @returns {Promise<Object>} { success, trip, message }
    */
   async acceptTrip(guideId, tripId, ipAddress, userAgent) {
-    console.log(`[CALL_DEBUG] acceptTrip called. guideId: ${guideId}, tripId: ${tripId}`);
+    console.log(
+      `[CALL_DEBUG] acceptTrip called. guideId: ${guideId}, tripId: ${tripId}`
+    );
 
     if (!mongoose.Types.ObjectId.isValid(tripId)) {
-      const error = new Error('Invalid tripId');
+      const error = new Error("Invalid tripId");
       error.status = 400;
       throw error;
     }
@@ -646,7 +695,9 @@ class TripService {
       const trip = await tripRepository.findById(tripId);
       if (!trip) {
         console.log(`[CALL_DEBUG] Trip not found: ${tripId}`);
-        const error = new Error(ERROR_MESSAGES.TRIP_NOT_FOUND || 'Trip not found');
+        const error = new Error(
+          ERROR_MESSAGES.TRIP_NOT_FOUND || "Trip not found"
+        );
         error.status = 404;
         throw error;
       }
@@ -679,7 +730,7 @@ class TripService {
 
       if (!resolvedGuideId) {
         console.log(`[CALL_DEBUG] No guide selected for this trip`);
-        const error = new Error('No guide selected for this trip');
+        const error = new Error("No guide selected for this trip");
         error.status = 422;
         throw error;
       }
@@ -687,8 +738,13 @@ class TripService {
       // 3. Verify Authorization
       // The guideId passed to this method comes from the authenticated user's guide profile
       if (resolvedGuideId !== guideId.toString()) {
-        console.log(`[CALL_DEBUG] Authorization failed. Requesting guide: ${guideId}, Target guide: ${resolvedGuideId}`);
-        const error = new Error(ERROR_MESSAGES.FORBIDDEN || 'You are not authorized to accept this trip');
+        console.log(
+          `[CALL_DEBUG] Authorization failed. Requesting guide: ${guideId}, Target guide: ${resolvedGuideId}`
+        );
+        const error = new Error(
+          ERROR_MESSAGES.FORBIDDEN ||
+            "You are not authorized to accept this trip"
+        );
         error.status = 403;
         throw error;
       }
@@ -696,7 +752,9 @@ class TripService {
       // 4. Check Availability
       const startAtDate = new Date(trip.startAt);
       // Default to 4 hours if endAt is missing
-      const tripEndAt = trip.endAt ? new Date(trip.endAt) : new Date(startAtDate.getTime() + 4 * 60 * 60 * 1000);
+      const tripEndAt = trip.endAt
+        ? new Date(trip.endAt)
+        : new Date(startAtDate.getTime() + 4 * 60 * 60 * 1000);
 
       const availability = await this.checkGuideAvailability(
         guideId,
@@ -705,8 +763,10 @@ class TripService {
       );
 
       if (!availability.available) {
-        console.log(`[CALL_DEBUG] Guide has conflicting trip: ${availability.conflictingTrips[0]._id}`);
-        const error = new Error('Guide has a conflicting trip');
+        console.log(
+          `[CALL_DEBUG] Guide has conflicting trip: ${availability.conflictingTrips[0]._id}`
+        );
+        const error = new Error("Guide has a conflicting trip");
         error.status = 409;
         error.conflictingTripId = availability.conflictingTrips[0]._id;
         throw error;
@@ -714,42 +774,48 @@ class TripService {
 
       // 5. Atomic Update
       const updatePayload = {
-        status: 'confirmed',
+        status: "confirmed",
         confirmedAt: new Date(),
         guide: resolvedGuideId, // Ensure guide is assigned
-        selectedGuide: resolvedGuideId
+        selectedGuide: resolvedGuideId,
       };
 
-      console.log('[CALL_DEBUG] Updating trip with payload:', updatePayload);
+      console.log("[CALL_DEBUG] Updating trip with payload:", updatePayload);
 
-      const Trip = (await import('../models/Trip.js')).default;
+      const Trip = (await import("../models/Trip.js")).default;
       const updatedTrip = await Trip.findOneAndUpdate(
         {
           _id: tripId,
           // We allow accepting if it's pending OR pending_confirmation (new flow)
-          status: { $in: ['pending', 'pending_confirmation'] }
+          status: { $in: ["pending", "pending_confirmation"] },
         },
         { $set: updatePayload },
         {
           new: true,
-          runValidators: true
+          runValidators: true,
         }
       )
-        .populate('tourist', 'name email phone avatar')
+        .populate("tourist", "name email phone avatar")
         .populate({
-          path: 'guide',
-          populate: { path: 'user', select: 'name email phone avatar' },
+          path: "guide",
+          populate: { path: "user", select: "name email phone avatar" },
         })
-        .populate('itinerary.place', 'name location ticketPrice');
+        .populate("itinerary.place", "name location ticketPrice");
 
       if (!updatedTrip) {
-        console.log(`[CALL_DEBUG] Update failed. Trip status might have changed.`);
-        const error = new Error('Trip status has changed. It may have already been accepted or cancelled.');
+        console.log(
+          `[CALL_DEBUG] Update failed. Trip status might have changed.`
+        );
+        const error = new Error(
+          "Trip status has changed. It may have already been accepted or cancelled."
+        );
         error.status = 409;
         throw error;
       }
 
-      console.log(`[CALL_DEBUG] Trip accepted successfully: ${updatedTrip._id}, status: ${updatedTrip.status}`);
+      console.log(
+        `[CALL_DEBUG] Trip accepted successfully: ${updatedTrip._id}, status: ${updatedTrip.status}`
+      );
 
       // 6. Audit Log
       const guide = await guideRepository.findById(guideId);
@@ -759,25 +825,28 @@ class TripService {
         await logAudit({
           userId: guideUserId,
           action: AUDIT_ACTIONS.ACCEPT_TRIP,
-          resourceType: 'trip',
+          resourceType: "trip",
           resourceId: tripId,
           ipAddress,
           userAgent,
         });
       }
 
-      // 7. Notification
-      notificationService.notifyTouristTripAccepted(tripId).catch(err => {
-        console.error('[CALL_DEBUG] Failed to send notification:', err);
+      // 7. Emit real-time status update (NON-BLOCKING)
+      emitTripStatusUpdate(updatedTrip);
+
+      // 8. Notification
+      notificationService.notifyTouristTripAccepted(tripId).catch((err) => {
+        console.error("[CALL_DEBUG] Failed to send notification:", err);
       });
 
       return {
         success: true,
-        message: 'Trip accepted successfully',
+        message: "Trip accepted successfully",
         trip: updatedTrip,
       };
     } catch (error) {
-      console.error('[CALL_DEBUG] acceptTrip error:', error);
+      console.error("[CALL_DEBUG] acceptTrip error:", error);
       throw error;
     }
   }
@@ -798,14 +867,14 @@ class TripService {
 
     // Check if trip is still pending
     if (trip.status !== TRIP_STATUS.PENDING) {
-      throw new Error('Trip is not in pending status');
+      throw new Error("Trip is not in pending status");
     }
 
     // Update trip status
     const updatedTrip = await tripRepository.updateById(tripId, {
       status: TRIP_STATUS.CANCELLED,
-      cancellationReason: 'Rejected by guide',
-      cancelledBy: 'guide',
+      cancellationReason: "Rejected by guide",
+      cancelledBy: "guide",
       cancelledAt: new Date(),
     });
 
@@ -817,11 +886,14 @@ class TripService {
     await logAudit({
       userId: guideUserId,
       action: AUDIT_ACTIONS.REJECT_TRIP,
-      resourceType: 'trip',
+      resourceType: "trip",
       resourceId: tripId,
       ipAddress,
       userAgent,
     });
+
+    // Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(updatedTrip);
 
     // Notify tourist
     await notificationService.notifyTouristTripStatusChange(
@@ -831,7 +903,7 @@ class TripService {
     );
 
     return {
-      message: 'Trip rejected',
+      message: "Trip rejected",
       trip: updatedTrip,
     };
   }
@@ -846,19 +918,22 @@ class TripService {
     }
 
     // Verify ownership
-    if (userType === 'tourist') {
+    if (userType === "tourist") {
       if (trip.tourist._id.toString() !== userId.toString()) {
         throw new Error(ERROR_MESSAGES.FORBIDDEN);
       }
-    } else if (userType === 'guide') {
+    } else if (userType === "guide") {
       if (trip.guide._id.toString() !== userId.toString()) {
         throw new Error(ERROR_MESSAGES.FORBIDDEN);
       }
     }
 
     // Check if trip can be cancelled
-    if (trip.status === TRIP_STATUS.COMPLETED || trip.status === TRIP_STATUS.CANCELLED) {
-      throw new Error('Trip cannot be cancelled');
+    if (
+      trip.status === TRIP_STATUS.COMPLETED ||
+      trip.status === TRIP_STATUS.CANCELLED
+    ) {
+      throw new Error("Trip cannot be cancelled");
     }
 
     // Check cancellation window
@@ -867,7 +942,9 @@ class TripService {
     const hoursUntilTrip = (tripStart - now) / (1000 * 60 * 60);
 
     if (hoursUntilTrip < TRIP_CANCELLATION_WINDOW_HOURS) {
-      throw new Error(`Trip can only be cancelled at least ${TRIP_CANCELLATION_WINDOW_HOURS} hours in advance`);
+      throw new Error(
+        `Trip can only be cancelled at least ${TRIP_CANCELLATION_WINDOW_HOURS} hours in advance`
+      );
     }
 
     // Update trip
@@ -878,11 +955,14 @@ class TripService {
       cancelledAt: new Date(),
     });
 
+    // Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(updatedTrip);
+
     // Log audit
     await logAudit({
       userId,
       action: AUDIT_ACTIONS.CANCEL_TRIP,
-      resourceType: 'trip',
+      resourceType: "trip",
       resourceId: tripId,
       details: { reason, cancelledBy: userType },
       ipAddress,
@@ -903,6 +983,9 @@ class TripService {
     if (!trip) {
       throw new Error(ERROR_MESSAGES.TRIP_NOT_FOUND);
     }
+
+    // Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(trip);
 
     return trip;
   }
@@ -926,6 +1009,9 @@ class TripService {
       status: TRIP_STATUS.COMPLETED,
     });
 
+    // Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(updatedTrip);
+
     // Increment guide's total trips
     await guideRepository.incrementTotalTrips(guideId);
 
@@ -936,15 +1022,15 @@ class TripService {
     // Log audit
     await logAudit({
       userId: guideUserId,
-      action: 'complete_trip',
-      resourceType: 'trip',
+      action: "complete_trip",
+      resourceType: "trip",
       resourceId: tripId,
       ipAddress,
       userAgent,
     });
 
     return {
-      message: 'Trip completed',
+      message: "Trip completed",
       trip: updatedTrip,
     };
   }
@@ -957,7 +1043,7 @@ class TripService {
 
     // Validate rating
     if (!rating || rating < 1 || rating > 5) {
-      throw new Error('Rating must be between 1 and 5 stars');
+      throw new Error("Rating must be between 1 and 5 stars");
     }
 
     const trip = await tripRepository.findById(tripId);
@@ -972,12 +1058,12 @@ class TripService {
 
     // Verify trip is completed
     if (trip.status !== TRIP_STATUS.COMPLETED) {
-      throw new Error('Trip must be completed before reviewing');
+      throw new Error("Trip must be completed before reviewing");
     }
 
     // Check if already reviewed
     if (trip.review && trip.review.rating) {
-      throw new Error('Trip has already been reviewed');
+      throw new Error("Trip has already been reviewed");
     }
 
     // Update trip with review
@@ -995,8 +1081,8 @@ class TripService {
     // Log audit
     await logAudit({
       userId: touristId,
-      action: 'review_trip',
-      resourceType: 'trip',
+      action: "review_trip",
+      resourceType: "trip",
       resourceId: tripId,
       ipAddress,
       userAgent,
@@ -1004,7 +1090,7 @@ class TripService {
     });
 
     return {
-      message: 'Review submitted successfully',
+      message: "Review submitted successfully",
       trip: updatedTrip,
     };
   }
@@ -1021,7 +1107,10 @@ class TripService {
     }
 
     // Calculate average rating
-    const totalRating = trips.reduce((sum, trip) => sum + (trip.review.rating || 0), 0);
+    const totalRating = trips.reduce(
+      (sum, trip) => sum + (trip.review.rating || 0),
+      0
+    );
     const averageRating = totalRating / trips.length;
 
     // Update guide rating
@@ -1042,28 +1131,37 @@ class TripService {
 
     // Validate at least one change is proposed
     if (!proposedItinerary && !proposedStartAt) {
-      const error = new Error('Must propose changes to itinerary or start time');
+      const error = new Error(
+        "Must propose changes to itinerary or start time"
+      );
       error.status = 400;
       throw error;
     }
 
     const trip = await tripRepository.findById(tripId);
     if (!trip) {
-      const error = new Error(ERROR_MESSAGES.TRIP_NOT_FOUND || 'Trip not found');
+      const error = new Error(
+        ERROR_MESSAGES.TRIP_NOT_FOUND || "Trip not found"
+      );
       error.status = 404;
       throw error;
     }
 
     // Verify guide owns this trip
     if (!trip.guide || trip.guide._id.toString() !== guideId.toString()) {
-      const error = new Error(ERROR_MESSAGES.FORBIDDEN || 'You are not authorized to propose changes to this trip');
+      const error = new Error(
+        ERROR_MESSAGES.FORBIDDEN ||
+          "You are not authorized to propose changes to this trip"
+      );
       error.status = 403;
       throw error;
     }
 
     // Cannot propose changes to completed or cancelled trips
-    if (['completed', 'cancelled'].includes(trip.status)) {
-      const error = new Error('Cannot propose changes to completed or cancelled trips');
+    if (["completed", "cancelled"].includes(trip.status)) {
+      const error = new Error(
+        "Cannot propose changes to completed or cancelled trips"
+      );
       error.status = 400;
       throw error;
     }
@@ -1075,7 +1173,7 @@ class TripService {
       }
       trip.proposalHistory.push({
         ...trip.proposal,
-        action: 'proposed',
+        action: "proposed",
         actionBy: trip.proposal.proposer,
         createdAt: trip.proposal.createdAt,
       });
@@ -1083,29 +1181,31 @@ class TripService {
 
     // Create new proposal
     const proposal = {
-      proposer: 'guide',
+      proposer: "guide",
       proposedItinerary: proposedItinerary || trip.itinerary,
       proposedStartAt: proposedStartAt || trip.startAt,
-      note: note || '',
+      note: note || "",
       createdAt: new Date(),
     };
 
     // Update trip
     const updatedTrip = await tripRepository.updateById(tripId, {
-      status: 'proposal',
+      status: "proposal",
       proposal,
       proposalHistory: trip.proposalHistory,
     });
 
     // Notify tourist asynchronously
     const touristId = trip.tourist._id || trip.tourist;
-    notificationService.notifyTouristProposal(tripId, touristId).catch(err => {
-      console.error('Failed to send proposal notification to tourist:', err);
-    });
+    notificationService
+      .notifyTouristProposal(tripId, touristId)
+      .catch((err) => {
+        console.error("Failed to send proposal notification to tourist:", err);
+      });
 
     return {
       success: true,
-      message: 'Proposal submitted successfully',
+      message: "Proposal submitted successfully",
       trip: updatedTrip,
     };
   }
@@ -1119,21 +1219,23 @@ class TripService {
   async acceptProposal(touristId, tripId) {
     const trip = await tripRepository.findById(tripId);
     if (!trip) {
-      const error = new Error(ERROR_MESSAGES.TRIP_NOT_FOUND || 'Trip not found');
+      const error = new Error(
+        ERROR_MESSAGES.TRIP_NOT_FOUND || "Trip not found"
+      );
       error.status = 404;
       throw error;
     }
 
     // Verify tourist owns this trip
     if (trip.tourist._id.toString() !== touristId.toString()) {
-      const error = new Error(ERROR_MESSAGES.FORBIDDEN || 'Access denied');
+      const error = new Error(ERROR_MESSAGES.FORBIDDEN || "Access denied");
       error.status = 403;
       throw error;
     }
 
     // Verify trip is in proposal status
-    if (trip.status !== 'proposal' || !trip.proposal) {
-      const error = new Error('No active proposal to accept');
+    if (trip.status !== "proposal" || !trip.proposal) {
+      const error = new Error("No active proposal to accept");
       error.status = 400;
       throw error;
     }
@@ -1155,7 +1257,9 @@ class TripService {
       );
 
       if (!availability.available) {
-        const error = new Error('Guide is not available for the proposed time slot');
+        const error = new Error(
+          "Guide is not available for the proposed time slot"
+        );
         error.status = 409;
         error.conflictingTripId = availability.conflictingTrips[0]._id;
         throw error;
@@ -1167,14 +1271,18 @@ class TripService {
     let tickets = 0;
 
     if (trip.guide) {
-      const guide = await guideRepository.findById(trip.guide._id || trip.guide);
+      const guide = await guideRepository.findById(
+        trip.guide._id || trip.guide
+      );
       guideFee = guide.pricePerHour * (estimates.totalMinutes / 60);
     }
 
     // Calculate ticket costs for proposed itinerary
     for (const item of proposedItinerary) {
       if (item.ticketRequired) {
-        const place = await attractionRepository.findById(item.place || item.placeId);
+        const place = await attractionRepository.findById(
+          item.place || item.placeId
+        );
         if (place && place.ticketPrice) {
           tickets += place.ticketPrice;
         }
@@ -1192,7 +1300,7 @@ class TripService {
     };
 
     // Format itinerary
-    const formattedItinerary = proposedItinerary.map(item => ({
+    const formattedItinerary = proposedItinerary.map((item) => ({
       place: item.place || item.placeId,
       visitDurationMinutes: item.visitDurationMinutes,
       notes: item.notes || undefined,
@@ -1205,8 +1313,8 @@ class TripService {
     }
     trip.proposalHistory.push({
       ...trip.proposal,
-      action: 'accepted',
-      actionBy: 'tourist',
+      action: "accepted",
+      actionBy: "tourist",
       createdAt: new Date(),
     });
 
@@ -1218,20 +1326,26 @@ class TripService {
       endAt: estimates.endAt,
       price: priceBreakdown.total,
       priceBreakdown,
-      status: 'pending', // Back to pending after acceptance
+      status: "pending", // Back to pending after acceptance
       proposal: null, // Clear proposal
       proposalHistory: trip.proposalHistory,
     });
 
     // Notify guide asynchronously
     const guideId = trip.guide._id || trip.guide;
-    notificationService.notifyGuideProposalAccepted(tripId, guideId).catch(err => {
-      console.error('Failed to send proposal acceptance notification to guide:', err);
-    });
+    notificationService
+      .notifyGuideProposalAccepted(tripId, guideId)
+      .catch((err) => {
+        console.error(
+          "Failed to send proposal acceptance notification to guide:",
+          err
+        );
+      });
 
     return {
       success: true,
-      message: 'Proposal accepted successfully. Trip updated with new itinerary and pricing.',
+      message:
+        "Proposal accepted successfully. Trip updated with new itinerary and pricing.",
       trip: updatedTrip,
     };
   }
@@ -1246,21 +1360,23 @@ class TripService {
   async rejectProposal(touristId, tripId, rejectionNote) {
     const trip = await tripRepository.findById(tripId);
     if (!trip) {
-      const error = new Error(ERROR_MESSAGES.TRIP_NOT_FOUND || 'Trip not found');
+      const error = new Error(
+        ERROR_MESSAGES.TRIP_NOT_FOUND || "Trip not found"
+      );
       error.status = 404;
       throw error;
     }
 
     // Verify tourist owns this trip
     if (trip.tourist._id.toString() !== touristId.toString()) {
-      const error = new Error(ERROR_MESSAGES.FORBIDDEN || 'Access denied');
+      const error = new Error(ERROR_MESSAGES.FORBIDDEN || "Access denied");
       error.status = 403;
       throw error;
     }
 
     // Verify trip is in proposal status
-    if (trip.status !== 'proposal' || !trip.proposal) {
-      const error = new Error('No active proposal to reject');
+    if (trip.status !== "proposal" || !trip.proposal) {
+      const error = new Error("No active proposal to reject");
       error.status = 400;
       throw error;
     }
@@ -1271,28 +1387,33 @@ class TripService {
     }
     trip.proposalHistory.push({
       ...trip.proposal,
-      action: 'rejected',
-      actionBy: 'tourist',
-      rejectionNote: rejectionNote || '',
+      action: "rejected",
+      actionBy: "tourist",
+      rejectionNote: rejectionNote || "",
       createdAt: new Date(),
     });
 
     // Update trip - clear proposal and revert to pending
     const updatedTrip = await tripRepository.updateById(tripId, {
-      status: 'pending',
+      status: "pending",
       proposal: null,
       proposalHistory: trip.proposalHistory,
     });
 
     // Notify guide asynchronously
     const guideId = trip.guide._id || trip.guide;
-    notificationService.notifyGuideProposalRejected(tripId, guideId).catch(err => {
-      console.error('Failed to send proposal rejection notification to guide:', err);
-    });
+    notificationService
+      .notifyGuideProposalRejected(tripId, guideId)
+      .catch((err) => {
+        console.error(
+          "Failed to send proposal rejection notification to guide:",
+          err
+        );
+      });
 
     return {
       success: true,
-      message: 'Proposal rejected. Trip reverted to original itinerary.',
+      message: "Proposal rejected. Trip reverted to original itinerary.",
       trip: updatedTrip,
     };
   }

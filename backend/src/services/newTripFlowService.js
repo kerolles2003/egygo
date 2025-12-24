@@ -13,6 +13,7 @@ import {
 } from "../utils/constants.js";
 import { logAudit } from "../utils/auditLogger.js";
 import { TRIP_STATES, validateTransition } from "../utils/tripStateMachine.js";
+import { emitTripStatusUpdate } from "../sockets/tripSocketEmitter.js";
 
 /**
  * NEW TRIP FLOW SERVICE
@@ -695,7 +696,10 @@ class NewTripFlowService {
       }
     }
 
-    // 9. Audit
+    // 9. Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(updatedTrip);
+
+    // 10. Audit
     await logAudit({
       userId,
       action: AUDIT_ACTIONS.END_TRIP_CALL,
@@ -792,6 +796,9 @@ class NewTripFlowService {
       );
     }
 
+    // Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(freshTrip);
+
     await logAudit({
       userId: guideId,
       action: AUDIT_ACTIONS.ACCEPT_TRIP,
@@ -856,6 +863,9 @@ class NewTripFlowService {
         reason
       );
     }
+
+    // Emit real-time status update (NON-BLOCKING)
+    emitTripStatusUpdate(freshTrip);
 
     await logAudit({
       userId: guideId,
