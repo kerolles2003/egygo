@@ -27,4 +27,11 @@ router.get("/:tripId/messages", authenticate, chatController.getTripMessages);
  */
 router.get("/:tripId/access", authenticate, chatController.checkChatAccess);
 
+/**
+ * @route   POST /api/chat
+ * @desc    AI Tour Guide Chat (Nefertiti)
+ * @access  Public
+ */
+router.post("/", chatController.aiChat);
+
 export default router;

@@ -1,4 +1,5 @@
 import chatService from "../services/chatService.js";
+import aiChatService from "../services/aiChatService.js";
 import { HTTP_STATUS } from "../utils/constants.js";
 
 /**
@@ -124,7 +125,46 @@ export const checkChatAccess = async (req, res) => {
   }
 };
 
+/**
+ * AI Tour Guide Chat - Nefertiti
+ * POST /api/chat
+ *
+ * Body:
+ * - message: string (user query)
+ */
+export const aiChat = async (req, res) => {
+  try {
+    const { message } = req.body;
+
+    // Validate request body
+    if (!message || typeof message !== "string") {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Message is required",
+      });
+    }
+
+    // Process chat through AI service
+    const result = await aiChatService.processAIChat(message);
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      type: result.type,
+      content: result.content,
+    });
+  } catch (error) {
+    console.error("[ChatController] aiChat error:", error);
+
+    return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+      success: false,
+      type: "text",
+      content: "حدث خطأ في الاتصال بخدمة الدردشة.",
+    });
+  }
+};
+
 export default {
   getTripMessages,
   checkChatAccess,
+  aiChat,
 };

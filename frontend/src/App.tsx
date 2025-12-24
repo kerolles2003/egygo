@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
+import { AIChatWidget } from './components/chat/AIChatWidget';
 import Home from './pages/Home';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -70,6 +71,7 @@ function App() {
           <Route path="trips/:tripId/call" element={<CallPage />} />
         </Route>
       </Routes>
+      <AIChatWidget />
     </BrowserRouter>
   );
 }
