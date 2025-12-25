@@ -3,6 +3,7 @@ import { useTouristTrips } from '../../hooks/queries/useTouristQueries';
 import { useGuideTrips } from '../../hooks/queries/useGuideQueries';
 import { useAuth } from '../../features/auth/AuthContext';
 import { Link } from 'react-router-dom';
+import { useGuideTripsSocket } from '../../hooks/useGuideTripsSocket';
 
 export const TripListPage = () => {
     const { user } = useAuth();
@@ -13,6 +14,20 @@ export const TripListPage = () => {
 
     const trips = isTourist ? touristTrips?.data : guideTrips?.data;
     const isLoading = isTourist ? loadingTourist : loadingGuide;
+
+    // Get token for socket authentication
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+
+    // Setup real-time socket connection for guide trip list updates
+    // Only enable for guides, tourists use individual trip sockets on detail page
+    useGuideTripsSocket({
+        token,
+        enabled: !isTourist && !!token,
+        onUpdate: (data) => {
+            console.log('[TripListPage] Real-time trip update received:', data);
+            // The hook automatically invalidates queries, causing a refetch
+        }
+    });
 
     if (isLoading) return <div>Loading trips...</div>;
 

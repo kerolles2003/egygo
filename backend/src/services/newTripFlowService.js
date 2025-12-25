@@ -228,13 +228,19 @@ class NewTripFlowService {
     }
 
     // If trip already has a confirmed guide or is past the selection stage, return empty
+    // This prevents errors when frontend makes stale requests during status transitions
     if (
       trip.status === "in_call" ||
       trip.status === "pending_confirmation" ||
+      trip.status === "awaiting_payment" ||
       trip.status === "confirmed" ||
       trip.status === "in_progress" ||
-      trip.status === "completed"
+      trip.status === "completed" ||
+      trip.status === "cancelled"
     ) {
+      console.log(
+        `[GUIDES] Trip ${tripId} has status ${trip.status} - returning empty guides list`
+      );
       return {
         guides: [],
         pagination: { total: 0, page: 1, limit: 20, pages: 0 },
@@ -242,10 +248,16 @@ class NewTripFlowService {
       };
     }
 
+    // Should only fetch guides for selecting_guide or awaiting_call states
     if (trip.status !== "selecting_guide" && trip.status !== "awaiting_call") {
-      throw new Error(
-        "Cannot get guides for trips that already have a confirmed guide"
+      console.warn(
+        `[GUIDES] Unexpected trip status ${trip.status} for getTripCompatibleGuides`
       );
+      return {
+        guides: [],
+        pagination: { total: 0, page: 1, limit: 20, pages: 0 },
+        trip,
+      };
     }
 
     // Build query for compatible guides

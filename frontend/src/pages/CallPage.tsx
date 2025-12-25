@@ -166,8 +166,18 @@ export const CallPage = () => {
         const joinCall = async () => {
             try {
                 // 1. Get Token and Join Details
+                console.log('[CallPage] Requesting join data for callId:', activeCallId);
                 const joinData = await callService.joinCall(activeCallId);
+                console.log('[CallPage] Received join data:', joinData);
+                
                 const { appId, channelName, uid, token } = (joinData as any).data || joinData;
+                
+                console.log('[CallPage] Extracted credentials:', {
+                    appId: appId ? `${appId.substring(0, 8)}...` : 'missing',
+                    channelName,
+                    uid,
+                    token: token ? `${token.substring(0, 20)}...` : 'missing'
+                });
 
                 if (!appId || !token) {
                     throw new Error("Missing Agora credentials");
@@ -180,26 +190,30 @@ export const CallPage = () => {
 
                 // 3. Setup Event Listeners
                 client.current.on('user-published', async (user, mediaType) => {
+                    console.log('[CallPage] Remote user published:', { uid: user.uid, mediaType });
                     await client.current?.subscribe(user, mediaType);
                     if (mediaType === 'video') {
+                        console.log('[CallPage] Adding remote video user to UI');
                         setRemoteUsers(prev => {
                             if (prev.find(u => u.uid === user.uid)) return prev;
                             return [...prev, user];
                         });
                     }
                     if (mediaType === 'audio') {
+                        console.log('[CallPage] Playing remote audio');
                         user.audioTrack?.play();
                     }
                 });
 
                 client.current.on('user-unpublished', (user, mediaType) => {
+                    console.log('[CallPage] Remote user unpublished:', { uid: user.uid, mediaType });
                     if (mediaType === 'video') {
                         setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
                     }
                 });
 
                 client.current.on('user-left', async (user) => {
-                    console.log('Remote user left the call');
+                    console.log('[CallPage] Remote user left the call:', user.uid);
                     setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
                     // Note: Status check will be handled by the periodic interval
                 });
@@ -220,8 +234,14 @@ export const CallPage = () => {
                 });
 
                 // 4. Join Channel
+                console.log('[CallPage] Attempting to join Agora channel:', {
+                    channelName,
+                    uid,
+                    appId: appId.substring(0, 8) + '...'
+                });
                 isJoining = true;
                 await client.current.join(appId, channelName, token, uid);
+                console.log('[CallPage] Successfully joined Agora channel!');
                 isJoining = false;
                 isJoined = true;
                 hasJoinedRef.current = true;
@@ -262,7 +282,9 @@ export const CallPage = () => {
                         localTracksRef.current.video = videoTrack;
                         setLocalAudioTrack(audioTrack);
                         setLocalVideoTrack(videoTrack);
+                        console.log('[CallPage] Publishing local audio and video tracks...');
                         await client.current.publish([audioTrack, videoTrack]);
+                        console.log('[CallPage] Local tracks published successfully!');
                         
                         // Start periodic status checking to detect if call was ended by other party
                         statusCheckInterval = setInterval(checkCallStatus, 3000); // Check every 3 seconds
@@ -527,6 +549,15 @@ export const CallPage = () => {
 
     return (
         <div className="h-screen bg-gray-900 flex flex-col relative">
+            {/* Debug Info (remove in production) */}
+            {process.env.NODE_ENV === 'development' && activeCallId && (
+                <div className="absolute top-2 left-2 bg-black/70 text-white text-xs p-2 rounded z-30 max-w-xs">
+                    <div><strong>Call ID:</strong> {activeCallId}</div>
+                    <div><strong>Joined:</strong> {joined ? 'Yes' : 'No'}</div>
+                    <div><strong>Remote Users:</strong> {remoteUsers.length}</div>
+                </div>
+            )}
+            
             <div className="flex-1 relative">
                 {/* Remote Videos Grid */}
                 <div className="absolute inset-0 flex flex-wrap items-center justify-center p-4 gap-4">

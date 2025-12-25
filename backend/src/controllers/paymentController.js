@@ -9,6 +9,14 @@ import { emitTripStatusUpdate } from "../sockets/tripSocketEmitter.js";
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: "2023-10-16",
 });
+(async () => {
+  try {
+    const account = await stripe.accounts.retrieve();
+    console.log("🔐 BACKEND STRIPE ACCOUNT:", account.id, account.email);
+  } catch (err) {
+    console.error("❌ Failed to retrieve Stripe account:", err.message);
+  }
+})();
 
 /**
  * POST /api/tourist/trips/:tripId/create-checkout-session
@@ -17,7 +25,8 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
  * Security:
  * - Tourist must be authenticated and own the trip
  * - Amount is calculated server-side from trip.negotiatedPrice
- * - Idempotent: reuses existing valid sessions
+ * - Session is ephemeral and single-use (never stored or reused)
+ * - Metadata always includes tripId for webhook processing
  */
 export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
   const { tripId } = req.params;
@@ -81,39 +90,10 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
     });
   }
 
-  // Check for existing valid session (idempotency)
-  if (trip.stripeSessionId) {
-    try {
-      const existingSession = await stripe.checkout.sessions.retrieve(
-        trip.stripeSessionId
-      );
-
-      // If session is still valid (not expired and not completed), reuse it
-      if (existingSession.status === "open" && existingSession.url) {
-        console.log(
-          `[PAYMENT_DEBUG] Reusing existing session ${trip.stripeSessionId} for trip ${tripId}`
-        );
-        return res.status(HTTP_STATUS.OK).json({
-          success: true,
-          message: "Checkout session already exists",
-          data: {
-            checkoutUrl: existingSession.url,
-            sessionId: existingSession.id,
-          },
-        });
-      }
-
-      console.log(
-        `[PAYMENT_DEBUG] Existing session ${trip.stripeSessionId} is ${existingSession.status}, creating new session`
-      );
-    } catch (error) {
-      // Session doesn't exist or error retrieving it, create new one
-      console.log(
-        `[PAYMENT_DEBUG] Error retrieving session ${trip.stripeSessionId}:`,
-        error.message
-      );
-    }
-  }
+  // Always create a fresh session - sessions are ephemeral and single-use
+  console.log(
+    `[PAYMENT_DEBUG] Creating fresh checkout session for trip ${tripId}`
+  );
 
   // Validate and calculate amount server-side (NEVER trust client)
   const negotiatedPrice = Number(trip.negotiatedPrice);
@@ -156,14 +136,13 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
         },
       ],
       metadata: {
-        tripId: tripId.toString(),
-        touristId: touristId.toString(),
+        tripId: trip._id.toString(),
+        touristId: trip.tourist._id.toString(),
         guideId: trip.selectedGuide?._id?.toString() || "",
       },
-      success_url: (
-        process.env.STRIPE_SUCCESS_URL ||
-        `${process.env.FRONTEND_URL}/trips/{tripId}/payment/success?session_id={CHECKOUT_SESSION_ID}`
-      ).replace("{tripId}", tripId),
+success_url: process.env.STRIPE_SUCCESS_URL
+  .replace("{tripId}", tripId)
+  .replace("{CHECKOUT_SESSION_ID}", "{CHECKOUT_SESSION_ID}"),
       cancel_url: (
         process.env.STRIPE_CANCEL_URL ||
         `${process.env.FRONTEND_URL}/trips/{tripId}/payment/cancel`
@@ -174,13 +153,14 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
     console.log(
       `[PAYMENT_DEBUG] Stripe session created: ${session.id}, url: ${session.url}`
     );
+    console.log(
+      `[PAYMENT_DEBUG] Session metadata: tripId=${trip._id.toString()}, touristId=${trip.tourist._id.toString()}, guideId=${
+        trip.selectedGuide?._id?.toString() || "none"
+      }`
+    );
 
-    // Save session ID to trip for idempotency and tracking
-    trip.stripeSessionId = session.id;
-    trip.paymentStatus = "pending";
-    await trip.save();
-
-    console.log(`[PAYMENT_DEBUG] Saved session ID to trip ${tripId}`);
+    // DO NOT save session ID or change paymentStatus - session is ephemeral
+    // Webhook will handle payment confirmation using metadata
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -213,8 +193,17 @@ export const createCheckoutSessionForTrip = asyncHandler(async (req, res) => {
  *
  * Events handled:
  * - checkout.session.completed: Payment successful, confirm trip
+ *
+ * NOTE: This handler does NOT use asyncHandler to ensure immediate response
  */
-export const stripeWebhookHandler = asyncHandler(async (req, res) => {
+export const stripeWebhookHandler = async (req, res) => {
+  // Log IMMEDIATELY on every webhook request
+  console.log("[STRIPE_WEBHOOK_HIT]");
+  console.log(
+    `[STRIPE_WEBHOOK] Received webhook at ${new Date().toISOString()}`
+  );
+  console.log(`[STRIPE_WEBHOOK] Request headers:`, req.headers);
+
   const sig = req.headers["stripe-signature"];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -234,6 +223,7 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
     console.log(
       `[PAYMENT_DEBUG] Webhook received: ${event.type}, id: ${event.id}`
     );
+    console.log(`[PAYMENT_DEBUG] Event type: ${event.type}`);
   } catch (err) {
     console.error(
       `[PAYMENT_DEBUG] Webhook signature verification failed:`,
@@ -253,15 +243,22 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
     console.log(
       `[PAYMENT_DEBUG] Processing checkout.session.completed for trip ${tripId}`
     );
+    console.log(`[PAYMENT_DEBUG] Session metadata:`, session.metadata);
     console.log(
       `[PAYMENT_DEBUG] Session ID: ${session.id}, Payment Intent: ${session.payment_intent}`
     );
 
+    // CRITICAL: Always return 200 to Stripe, even if processing fails
+    // This prevents Stripe from retrying and acknowledges receipt
     if (!tripId) {
-      console.error("[PAYMENT_DEBUG] No tripId in session metadata");
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        success: false,
-        message: "Missing tripId in session metadata",
+      console.error(
+        "[PAYMENT_DEBUG] No tripId in session metadata - cannot process payment"
+      );
+      console.error("[PAYMENT_DEBUG] Session metadata:", session.metadata);
+      // Return 200 to acknowledge receipt, but don't process
+      return res.status(HTTP_STATUS.OK).json({
+        received: true,
+        message: "Webhook received but tripId missing in metadata",
       });
     }
 
@@ -269,10 +266,13 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
       // Load trip
       const trip = await Trip.findById(tripId);
       if (!trip) {
-        console.error(`[PAYMENT_DEBUG] Trip ${tripId} not found`);
-        return res.status(HTTP_STATUS.NOT_FOUND).json({
-          success: false,
-          message: "Trip not found",
+        console.error(
+          `[PAYMENT_DEBUG] Trip ${tripId} not found in database - cannot process payment`
+        );
+        // Return 200 to acknowledge receipt
+        return res.status(HTTP_STATUS.OK).json({
+          received: true,
+          message: "Webhook received but trip not found",
         });
       }
 
@@ -287,16 +287,29 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
         });
       }
 
-      // Validate
-      validateTransition(trip.status, TRIP_STATES.CONFIRMED);
+      // Validate state transition
+      try {
+        validateTransition(trip.status, TRIP_STATES.CONFIRMED);
+      } catch (validationError) {
+        console.error(
+          `[PAYMENT_DEBUG] Invalid state transition for trip ${tripId}: ${trip.status} -> confirmed`,
+          validationError.message
+        );
+        // Return 200 to acknowledge receipt, but don't process
+        return res.status(HTTP_STATUS.OK).json({
+          received: true,
+          message: "Webhook received but trip state transition invalid",
+        });
+      }
 
-      // Atomic Update
+      // Atomic Update with timestamp
       const updateResult = await Trip.updateOne(
         { _id: tripId, status: trip.status },
         {
           status: TRIP_STATES.CONFIRMED,
           paymentStatus: "paid",
           stripePaymentIntentId: session.payment_intent,
+          confirmedAt: new Date(),
         }
       );
 
@@ -304,11 +317,10 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
         console.warn(
           `[PAYMENT] Trip ${tripId} status changed during payment processing (race condition)`
         );
-        // We still return 200 to Stripe, but log error
+        // Return 200 to acknowledge receipt
         return res.status(HTTP_STATUS.OK).json({
-          success: true,
-          message:
-            "Payment processed but status update skipped due to race condition",
+          received: true,
+          message: "Webhook received but trip already updated",
         });
       }
 
@@ -317,9 +329,17 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
       );
 
       // Fetch updated trip and emit status change (NON-BLOCKING)
-      const updatedTrip = await Trip.findById(tripId);
+      const updatedTrip = await Trip.findById(tripId)
+        .populate("tourist", "name email")
+        .populate("selectedGuide", "name user");
+
       if (updatedTrip) {
+        console.log(`[PAYMENT_DEBUG] Emitting socket event for trip ${tripId}`);
         emitTripStatusUpdate(updatedTrip);
+      } else {
+        console.warn(
+          `[PAYMENT_DEBUG] Could not fetch updated trip ${tripId} for socket emission`
+        );
       }
 
       return res.status(HTTP_STATUS.OK).json({
@@ -327,15 +347,16 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
         message: "Payment processed successfully",
       });
     } catch (error) {
+      // CRITICAL: Log error but ALWAYS return 200 to Stripe
       console.error(
         `[PAYMENT_DEBUG] Error processing payment for trip ${tripId}:`,
         error
       );
-      return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-        success: false,
-        message: "Error processing payment",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+      console.error("[PAYMENT_DEBUG] Error stack:", error.stack);
+      // Return 200 to acknowledge receipt, even though processing failed
+      return res.status(HTTP_STATUS.OK).json({
+        received: true,
+        message: "Webhook received but processing failed",
       });
     }
   }
@@ -351,4 +372,4 @@ export const stripeWebhookHandler = asyncHandler(async (req, res) => {
 
   // Return 200 for all events (even unhandled ones) to acknowledge receipt
   return res.status(HTTP_STATUS.OK).json({ received: true });
-});
+};

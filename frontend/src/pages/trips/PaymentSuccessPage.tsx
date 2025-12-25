@@ -1,96 +1,19 @@
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
-import { tripService } from '../../api/services/tripService';
+import { useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 
 export const PaymentSuccessPage = () => {
     const { tripId } = useParams<{ tripId: string }>();
-    const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const [countdown, setCountdown] = useState(10);
-    const [isVerifying, setIsVerifying] = useState(true);
-    const [verificationStatus, setVerificationStatus] = useState<'checking' | 'confirmed' | 'pending'>('checking');
-    
-    const sessionId = searchParams.get('session_id');
 
     useEffect(() => {
-        let pollCount = 0;
-        const maxPolls = 15; // Poll for up to 15 seconds
-        
-        // Poll trip status to wait for webhook processing
-        const pollTripStatus = async () => {
-            try {
-                const response = await tripService.getTripById(tripId!);
-                
-                if (response.success && response.data) {
-                    const trip = response.data;
-                    
-                    // Check if payment has been confirmed
-                    if (trip.status === 'confirmed' && trip.paymentStatus === 'paid') {
-                        setVerificationStatus('confirmed');
-                        setIsVerifying(false);
-                        return true; // Stop polling
-                    }
-                }
-                
-                pollCount++;
-                if (pollCount >= maxPolls) {
-                    // Max polls reached, still show success but note it's pending
-                    setVerificationStatus('pending');
-                    setIsVerifying(false);
-                    return true; // Stop polling
-                }
-                
-                return false; // Continue polling
-            } catch (error) {
-                console.error('Error polling trip status:', error);
-                pollCount++;
-                if (pollCount >= maxPolls) {
-                    setVerificationStatus('pending');
-                    setIsVerifying(false);
-                    return true;
-                }
-                return false;
-            }
-        };
-        
-        // Start polling immediately
-        const startPolling = async () => {
-            const shouldStop = await pollTripStatus();
-            
-            if (!shouldStop) {
-                // Poll every second
-                const pollInterval = setInterval(async () => {
-                    const shouldStop = await pollTripStatus();
-                    if (shouldStop) {
-                        clearInterval(pollInterval);
-                    }
-                }, 1000);
-                
-                return () => clearInterval(pollInterval);
-            }
-        };
-        
-        startPolling();
-    }, [tripId]);
+        // Wait 2 seconds then redirect to trip details
+        // Webhook will update trip status, socket will notify TripDetails page
+        const timer = setTimeout(() => {
+            navigate(`/trips/${tripId}`);
+        }, 2000);
 
-    useEffect(() => {
-        // Only start countdown after verification is done
-        if (!isVerifying) {
-            const timer = setInterval(() => {
-                setCountdown((prev) => {
-                    if (prev <= 1) {
-                        clearInterval(timer);
-                        // Redirect to trip details page
-                        navigate(`/trips/${tripId}`);
-                        return 0;
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-
-            return () => clearInterval(timer);
-        }
-    }, [isVerifying, tripId, navigate]);
+        return () => clearTimeout(timer);
+    }, [tripId, navigate]);
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 flex items-center justify-center p-4">
@@ -119,67 +42,37 @@ export const PaymentSuccessPage = () => {
                     Payment Successful!
                 </h1>
                 
-                {/* Verification Status */}
-                {isVerifying && (
-                    <div className="flex items-center justify-center space-x-2 mb-6">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-                        <p className="text-center text-gray-600">
-                            Verifying payment with our servers...
-                        </p>
-                    </div>
-                )}
-                
-                {!isVerifying && verificationStatus === 'confirmed' && (
-                    <p className="text-center text-gray-600 mb-6">
-                        Your trip has been confirmed! Your guide will be ready to meet you at the scheduled time.
-                    </p>
-                )}
-                
-                {!isVerifying && verificationStatus === 'pending' && (
-                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-                        <p className="text-center text-yellow-800 text-sm">
-                            Payment received! Your trip is being confirmed. This may take a few moments.
-                        </p>
-                    </div>
-                )}
-
-                {/* Session Info (for debugging) */}
-                {sessionId && !isVerifying && (
-                    <div className="bg-gray-50 rounded-lg p-4 mb-6">
-                        <p className="text-xs text-gray-500 text-center break-all">
-                            Payment ID: {sessionId.substring(0, 20)}...
-                        </p>
-                    </div>
-                )}
+                <p className="text-center text-gray-600 mb-6">
+                    Your payment has been processed successfully. Your trip is being confirmed.
+                </p>
 
                 {/* What's Next */}
-                {!isVerifying && verificationStatus === 'confirmed' && (
-                    <div className="bg-blue-50 rounded-lg p-4 mb-6">
-                        <h3 className="font-semibold text-blue-900 mb-2">What's next?</h3>
-                        <ul className="text-sm text-blue-700 space-y-1">
-                            <li>✓ You'll receive a confirmation email</li>
-                            <li>✓ Your guide will contact you soon</li>
-                            <li>✓ Check trip details for more information</li>
-                        </ul>
-                    </div>
-                )}
+                <div className="bg-blue-50 rounded-lg p-4 mb-6">
+                    <h3 className="font-semibold text-blue-900 mb-2">What's next?</h3>
+                    <ul className="text-sm text-blue-700 space-y-1">
+                        <li>✓ You'll receive a confirmation email</li>
+                        <li>✓ Your guide will contact you soon</li>
+                        <li>✓ Check trip details for more information</li>
+                    </ul>
+                </div>
 
                 {/* Redirect Message */}
-                {!isVerifying && (
-                    <div className="text-center">
-                        <p className="text-gray-500 text-sm mb-4">
-                            Redirecting to trip details in <span className="font-bold text-gray-700">{countdown}</span> seconds...
+                <div className="text-center">
+                    <div className="flex items-center justify-center space-x-2 mb-4">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                        <p className="text-gray-500 text-sm">
+                            Redirecting to trip details...
                         </p>
-                        
-                        {/* Manual Navigation Button */}
-                        <button
-                            onClick={() => navigate(`/trips/${tripId}`)}
-                            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors duration-200"
-                        >
-                            View Trip Details Now
-                        </button>
                     </div>
-                )}
+                    
+                    {/* Manual Navigation Button */}
+                    <button
+                        onClick={() => navigate(`/trips/${tripId}`)}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors duration-200"
+                    >
+                        View Trip Details Now
+                    </button>
+                </div>
             </div>
         </div>
     );

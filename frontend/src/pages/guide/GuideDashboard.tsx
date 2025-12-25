@@ -1,6 +1,7 @@
 import { useGuideTrips, useGuideProfile, useIncomingCalls } from '../../hooks/queries/useGuideQueries';
 import { Link, useNavigate } from 'react-router-dom';
 import { Phone, Video, Image as ImageIcon } from 'lucide-react';
+import { useGuideTripsSocket } from '../../hooks/useGuideTripsSocket';
 
 export const GuideDashboard = () => {
     const { data: profile } = useGuideProfile();
@@ -8,12 +9,35 @@ export const GuideDashboard = () => {
     const { data: incomingCalls } = useIncomingCalls();
     const navigate = useNavigate();
 
+    // Get token for socket authentication
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+
+    // Setup real-time socket connection for trip list updates
+    const { isConnected } = useGuideTripsSocket({
+        token,
+        enabled: true,
+        onUpdate: (data) => {
+            console.log('[GuideDashboard] Real-time trip update received:', data);
+            // The hook automatically invalidates queries, causing a refetch
+        }
+    });
+
     const pendingTrips = trips?.data.filter(t => t.status === 'pending' || t.status === 'pending_confirmation') || [];
     const activeCalls = incomingCalls?.data || [];
 
     return (
         <div className="space-y-6">
-            <h1 className="text-3xl font-bold">Guide Dashboard</h1>
+            <div className="flex justify-between items-center">
+                <h1 className="text-3xl font-bold">Guide Dashboard</h1>
+                
+                {/* Real-time connection indicator */}
+                <div className="flex items-center gap-2 text-sm">
+                    <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-gray-300'}`}></div>
+                    <span className={isConnected ? 'text-green-600' : 'text-gray-400'}>
+                        {isConnected ? 'Live Updates Active' : 'Connecting...'}
+                    </span>
+                </div>
+            </div>
 
             {/* Incoming Call Notification */}
             {activeCalls.length > 0 && (

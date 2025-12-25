@@ -57,9 +57,20 @@ export const TripDetailPage = () => {
         }
     });
 
-    // Fetch guides only if tourist and status is selecting_guide
+    // Fetch guides ONLY if tourist and status is selecting_guide or awaiting_call
+    // Never fetch for payment/confirmed/completed trips to avoid unnecessary backend calls
+    const shouldFetchGuides = Boolean(
+        isTourist && 
+        trip?.status && 
+        (trip.status === 'selecting_guide' || trip.status === 'awaiting_call') &&
+        trip.paymentStatus !== 'paid' && 
+        trip.paymentStatus !== 'pending'
+    );
+    
     const { data: guidesData, isLoading: loadingGuides } = useTripGuides(id!, {
-        enabled: isTourist && trip?.status === 'selecting_guide'
+        enabled: shouldFetchGuides,
+        refetchOnWindowFocus: false, // Don't refetch on window focus
+        refetchOnReconnect: false,   // Don't refetch on reconnect
     });
 
     const touristCancelTrip = useTouristCancelTrip();
