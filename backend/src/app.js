@@ -39,6 +39,8 @@ const corsOptions = {
     "http://localhost:5173",
     "http://localhost:5174",
     "http://localhost:5175",
+    "https://bjptwzt0-5173.uks1.devtunnels.ms",
+    "https://bjptwzt0-5173.uks1.devtunnels.ms/"
   ].filter(Boolean),
   credentials: true,
   optionsSuccessStatus: 200,
