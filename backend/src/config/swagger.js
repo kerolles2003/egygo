@@ -3,13 +3,16 @@ import swaggerJsdoc from "swagger-jsdoc";
 const swaggerDefinition = {
   openapi: "3.0.0",
   info: {
-    title: "LocalGuide API",
-    version: "1.0.0",
+    title: "🌍 EgyGo API Documentation",
+    version: "2.0.0",
     description:
-      "Complete backend API for LocalGuide platform - connecting tourists with local guides",
+      "Complete RESTful API for EgyGo platform - connecting tourists with local Egyptian guides. Features include authentication, trip booking, real-time chat, video calls, payment processing with Stripe, and comprehensive location-based services.",
     contact: {
-      name: "LocalGuide Team",
-      email: "support@localguide.com",
+      name: "EgyGo Development Team",
+      email: "support@egygo.com",
+    },
+    license: {
+      name: "Private",
     },
   },
   servers: [
@@ -227,27 +230,51 @@ const swaggerDefinition = {
   tags: [
     {
       name: "Authentication",
-      description: "User authentication and authorization endpoints",
+      description:
+        "🔐 User authentication, registration, and authorization endpoints",
     },
     {
       name: "Tourist",
-      description: "Tourist-specific endpoints",
+      description:
+        "🧳 Tourist profile management, trip browsing, and booking endpoints",
     },
     {
       name: "Guide",
-      description: "Guide-specific endpoints",
+      description:
+        "👨‍🏫 Guide profile, availability, document verification, and trip management",
     },
     {
       name: "Admin",
-      description: "Admin-only endpoints",
+      description:
+        "⚙️ Admin dashboard, user management, and system configuration",
     },
     {
       name: "Trips",
-      description: "Trip management endpoints",
+      description: "🗺️ Trip creation, booking, status updates, and history",
     },
     {
       name: "Attractions",
-      description: "Attraction endpoints",
+      description: "🏛️ Egyptian attractions, places, and points of interest",
+    },
+    {
+      name: "Places & Provinces",
+      description: "📍 Egyptian provinces, cities, and location data",
+    },
+    {
+      name: "Chat",
+      description: "💬 Real-time messaging between tourists and guides",
+    },
+    {
+      name: "Calls",
+      description: "📞 Video call integration with Agora",
+    },
+    {
+      name: "Reviews",
+      description: "⭐ Guide ratings and tourist feedback",
+    },
+    {
+      name: "Payments",
+      description: "💳 Stripe payment processing and webhook handling",
     },
   ],
 };
