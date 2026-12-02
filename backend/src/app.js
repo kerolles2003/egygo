@@ -24,6 +24,9 @@ import { fixBrokenIsoDateStringsMiddleware } from "./middlewares/fixBrokenIsoDat
 
 const app = express();
 
+// Behind Render/other proxies: needed for correct client IPs in rate limiting
+app.set("trust proxy", 1);
+
 /**
  * Security Middlewares
  */
@@ -34,7 +37,7 @@ app.use(helmet());
  */
 const corsOptions = {
   origin: [
-    process.env.FRONTEND_URL,
+    ...(process.env.FRONTEND_URL || "").split(",").map((u) => u.trim()),
     "http://localhost:3000",
     "http://localhost:5173",
     "http://localhost:5174",

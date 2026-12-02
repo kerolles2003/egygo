@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "seed": "node src/seed/seedPlaces.js",
     "lint": "eslint src/**/*.js",
     "seed:trips": "node scripts/seedTripsSample.js",
     "test:e2e": "node scripts/e2e_trip_flow_test.js",
