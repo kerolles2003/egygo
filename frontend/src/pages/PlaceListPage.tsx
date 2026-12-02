@@ -3,6 +3,7 @@ import type { Place } from '../types';
 import { Link } from 'react-router-dom';
 import { MapPin, Star, Search, Filter } from 'lucide-react';
 import { useState } from 'react';
+import { imageUrl } from '../utils/imageUtils';
 
 const PlaceListPage = () => {
     const [searchQuery, setSearchQuery] = useState('');
@@ -64,7 +65,7 @@ const PlaceListPage = () => {
                                 <div className="relative h-64 overflow-hidden">
                                     {place.images?.[0] ? (
                                         <img
-                                            src={place.images[0].url}
+                                            src={imageUrl(place.images[0])}
                                             alt={place.name}
                                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                                         />
@@ -90,7 +91,7 @@ const PlaceListPage = () => {
                                     </div>
                                     <div className="flex items-center text-gray-500 text-sm mb-4">
                                         <MapPin className="w-4 h-4 mr-1 shrink-0" />
-                                        <span className="truncate">{place.location.address}</span>
+                                        <span className="truncate">{place.location?.address}</span>
                                     </div>
                                     {place.description && (
                                         <p className="text-gray-600 text-sm line-clamp-3 mb-4 flex-1">

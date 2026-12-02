@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { callService } from '../../api/services/callService';
+import { tripService } from '../../api/services/tripService';
 
 export const useInitiateCall = () => {
     return useMutation({
-        mutationFn: (tripId: string) => callService.initiateCall(tripId),
+        mutationFn: (tripId: string) => tripService.initiateCall(tripId),
     });
 };
 

@@ -5,7 +5,7 @@ import { useAttractions } from '../../hooks/queries/useAttractionQueries';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
-import { Trash2, Edit2, Plus, X } from 'lucide-react';
+import { Trash2, Edit2, Plus } from 'lucide-react';
 
 export const AdminAttractionPage = () => {
     const { register, handleSubmit, reset, setValue } = useForm();

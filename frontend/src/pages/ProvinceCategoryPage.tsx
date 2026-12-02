@@ -39,7 +39,7 @@ export const ProvinceCategoryPage = () => {
     // Handle both paginated response and direct array response
     const allPlaces = Array.isArray(placesData?.data) 
         ? placesData.data 
-        : (placesData?.data?.places || placesData?.data?.data || []);
+        : ((placesData?.data as unknown as { places?: Place[]; data?: Place[] } | undefined)?.places || (placesData?.data as unknown as { data?: Place[] } | undefined)?.data || []);
     
     // Filter places by category
     const filteredPlaces = category === 'all' 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search, MapPin, Star, ArrowRight, Compass, AlertCircle } from 'lucide-react';
 import { useProvinces, usePlaces } from '../hooks/queries/usePlaceQueries';
 import type { Place, Province } from '../types';
+import { imageUrl } from '../utils/imageUtils';
 
 const Home = () => {
     const navigate = useNavigate();
@@ -124,7 +125,7 @@ const Home = () => {
                             >
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent z-10" />
                                 <img
-                                    src={province.image?.url || 'https://placehold.co/400x300'}
+                                    src={province.coverImage || 'https://placehold.co/400x300'}
                                     alt={province.name}
                                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                                 />
@@ -164,7 +165,7 @@ const Home = () => {
                                 >
                                     <div className="relative h-48 overflow-hidden">
                                         <img
-                                            src={place.images?.[0]?.url || 'https://placehold.co/400x300'}
+                                            src={imageUrl(place.images?.[0]) || 'https://placehold.co/400x300'}
                                             alt={place.name}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />

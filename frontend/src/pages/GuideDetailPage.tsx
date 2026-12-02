@@ -7,6 +7,10 @@ import type { Guide, Province, Trip } from '../types';
 import { TripChat } from '../components/chat/TripChat';
 import { useState } from 'react';
 
+// A trip's guide may be an id string or a populated Guide object
+const guideIdOf = (g?: Guide | string): string | undefined =>
+    typeof g === 'string' ? g : g?._id;
+
 export default function GuideDetailPage() {
     const { id } = useParams<{ id: string }>();
     const [searchParams] = useSearchParams();
@@ -27,8 +31,7 @@ export default function GuideDetailPage() {
         if (!guide || !selectForTripId) return;
         
         // Check if this guide is already selected
-        const isGuideSelected = trip?.selectedGuide?._id === guide._id || trip?.selectedGuide === guide._id || 
-                               trip?.guide?._id === guide._id || trip?.guide === guide._id;
+        const isGuideSelected = guideIdOf(trip?.selectedGuide) === guide._id || guideIdOf(trip?.guide) === guide._id;
         
         if (isGuideSelected) {
             // Guide already selected, just navigate to call page
@@ -49,8 +52,7 @@ export default function GuideDetailPage() {
         if (!guide || !selectForTripId) return;
         
         // Check if this guide is already selected
-        const isGuideSelected = trip?.selectedGuide?._id === guide._id || trip?.selectedGuide === guide._id || 
-                               trip?.guide?._id === guide._id || trip?.guide === guide._id;
+        const isGuideSelected = guideIdOf(trip?.selectedGuide) === guide._id || guideIdOf(trip?.guide) === guide._id;
         
         if (!isGuideSelected) {
             // Select guide first, then open chat

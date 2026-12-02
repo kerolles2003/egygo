@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { usePlace } from '../hooks/queries/usePlaceQueries';
 import { useState } from 'react';
+import { imageUrl } from '../utils/imageUtils';
 
 export const PlaceDetailPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -74,7 +75,7 @@ export const PlaceDetailPage = () => {
                 <div className="grid grid-cols-4 gap-2 mb-6 h-[400px]">
                     <div className="col-span-2 row-span-2 relative group cursor-pointer rounded-lg overflow-hidden">
                         <img 
-                            src={images[selectedImage] || images[0]} 
+                            src={imageUrl(images[selectedImage]) || imageUrl(images[0])} 
                             alt={place.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
@@ -87,7 +88,7 @@ export const PlaceDetailPage = () => {
                             className="relative group cursor-pointer rounded-lg overflow-hidden"
                         >
                             <img 
-                                src={img} 
+                                src={imageUrl(img)} 
                                 alt={`${place.name} ${idx + 2}`}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />

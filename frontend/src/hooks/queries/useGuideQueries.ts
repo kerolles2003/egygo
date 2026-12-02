@@ -62,7 +62,7 @@ export const useAcceptTrip = () => {
 export const useRejectTrip = () => {
     // Socket handles real-time status updates - no need to invalidate
     return useMutation({
-        mutationFn: ({ id, reason }: { id, reason: string }) =>
+        mutationFn: ({ id, reason }: { id: string; reason: string }) =>
             tripService.rejectTrip(id, reason),
     });
 };

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config';
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import AgoraRTC from 'agora-rtc-sdk-ng';
@@ -47,7 +48,7 @@ export const CallPage = () => {
         const fetchTrip = async () => {
             if (paramTripId) {
                 try {
-                    const tripResponse = await tripService.getTrip(paramTripId);
+                    const tripResponse = await tripService.getTripById(paramTripId);
                     if (tripResponse.success && tripResponse.data) {
                         setTrip(tripResponse.data);
                         
@@ -129,12 +130,11 @@ export const CallPage = () => {
 
         let mounted = true;
         let isJoining = false;
-        let isJoined = false;
-        let statusCheckInterval: NodeJS.Timeout | null = null;
+        let statusCheckInterval: ReturnType<typeof setInterval> | null = null;
 
         const checkCallStatus = async () => {
             try {
-                const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/calls/${activeCallId}`, {
+                const response = await fetch(`${API_BASE_URL}/calls/${activeCallId}`, {
                     headers: {
                         'Authorization': `Bearer ${localStorage.getItem('token')}`
                     }
@@ -243,7 +243,6 @@ export const CallPage = () => {
                 await client.current.join(appId, channelName, token, uid);
                 console.log('[CallPage] Successfully joined Agora channel!');
                 isJoining = false;
-                isJoined = true;
                 hasJoinedRef.current = true;
                 if (mounted) setJoined(true);
 
@@ -550,7 +549,7 @@ export const CallPage = () => {
     return (
         <div className="h-screen bg-gray-900 flex flex-col relative">
             {/* Debug Info (remove in production) */}
-            {process.env.NODE_ENV === 'development' && activeCallId && (
+            {import.meta.env.DEV && activeCallId && (
                 <div className="absolute top-2 left-2 bg-black/70 text-white text-xs p-2 rounded z-30 max-w-xs">
                     <div><strong>Call ID:</strong> {activeCallId}</div>
                     <div><strong>Joined:</strong> {joined ? 'Yes' : 'No'}</div>

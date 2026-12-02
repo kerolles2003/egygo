@@ -14,12 +14,6 @@ export default function GuideListPage() {
             ? data.data
             : [];
 
-    const getProvinceName = (province: Province | string | undefined): string => {
-        if (!province) return 'Egypt';
-        if (typeof province === 'string') return 'Egypt';
-        return province.name || 'Egypt';
-    };
-
     const getProvinceNames = (provinces: (Province | string)[] | undefined): string => {
         if (!provinces || provinces.length === 0) return 'Multiple regions';
         const names = provinces.slice(0, 2).map(p => {

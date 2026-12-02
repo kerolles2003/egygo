@@ -42,7 +42,7 @@ export const ProvinceDetailPage = () => {
     // Handle both paginated response and direct array response
     const places = Array.isArray(placesData?.data) 
         ? placesData.data 
-        : (placesData?.data?.places || placesData?.data?.data || []);
+        : ((placesData?.data as unknown as { places?: Place[]; data?: Place[] } | undefined)?.places || (placesData?.data as unknown as { data?: Place[] } | undefined)?.data || []);
 
     // Count places by type
     const placesByType = Array.isArray(places) 
