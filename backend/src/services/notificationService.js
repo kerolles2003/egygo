@@ -1,5 +1,5 @@
 import { sendAdminNotification } from "../utils/mailer.js";
-import admin from "../config/firebase.js";
+import admin, { firebaseEnabled } from "../config/firebase.js";
 
 /**
  * Notification Service - Business logic for notifications
@@ -242,6 +242,7 @@ class NotificationService {
    * @private
    */
   async _sendPushNotification(userId, title, body, data) {
+    if (!firebaseEnabled) return; // push disabled (FIREBASE_SERVICE_ACCOUNT not set)
     try {
       const User = (await import("../models/User.js")).default;
       const user = await User.findById(userId);

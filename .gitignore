@@ -92,6 +92,7 @@ pids/
 
 # === Markdown files (you don't want to upload them) ===
 *.md
+!REPORT.md
 
 # === Postman Collections ===
 *.postman_collection.json
@@ -170,3 +171,9 @@ frontend/*.ntvs*
 frontend/*.njsproj
 frontend/*.sln
 frontend/*.sw?
+
+# === Credentials: never commit service-account keys ===
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+*-credentials.json
