@@ -1,3 +1,4 @@
+import { SERVER_URL } from '../config';
 import { useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 
@@ -43,7 +44,7 @@ export const useTripSocket = ({
             return;
         }
 
-        const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
+        const API_URL = SERVER_URL;
         
         try {
             socketRef.current = io(API_URL, {

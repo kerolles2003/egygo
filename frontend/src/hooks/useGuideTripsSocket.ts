@@ -1,3 +1,4 @@
+import { SERVER_URL } from '../config';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
@@ -51,7 +52,7 @@ export const useGuideTripsSocket = ({
             return;
         }
 
-        const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
+        const API_URL = SERVER_URL;
         
         try {
             // Create socket connection
